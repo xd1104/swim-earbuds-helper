@@ -56,6 +56,22 @@ button:disabled { opacity:.5; }
 .del svg { width:20px; height:20px; display:block; }
 .list li.gone { opacity:.35; }
 .sticky { position:sticky; bottom:calc(8px + env(safe-area-inset-bottom)); background:#fff; padding-top:8px; }
+.play { width:30px; height:30px; flex:none; border-radius:50%; border:1px solid var(--line); background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3.8 2.6v4.8l3.8-2.4z' fill='%231f3a5f'/%3E%3C/svg%3E") center/14px no-repeat; padding:0; }
+.song { cursor:pointer; }
+.ar { color:var(--accent); text-decoration:underline; text-decoration-color:#b9c3d1; text-underline-offset:4px; }
+.pager { display:flex; justify-content:space-between; align-items:center; margin-top:8px; }
+.pager span { font-size:14px; color:var(--muted); }
+.rhead { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+.rhead b { font-size:17px; }
+.rhead small { color:var(--muted); font-size:13px; }
+.back { border:none; background:none; padding:2px 6px 2px 0; font-size:22px; line-height:1; color:var(--text); }
+.chip { font-size:13px; padding:5px 10px; border-radius:14px; margin-left:auto; }
+.chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+.store { display:flex; justify-content:space-between; font-size:14px; padding:4px 0; }
+.store span:last-child { color:var(--muted); }
+.space { height:6px; background:#ecebe6; border-radius:3px; overflow:hidden; margin:2px 0 8px; }
+.space > i { display:block; height:100%; background:var(--accent); }
+.warn { color:var(--warn); }
 #install { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); background:#fff; border:1px solid var(--line); border-radius:14px; box-shadow:0 6px 24px rgba(0,0,0,.14); padding:14px; display:flex; gap:12px; align-items:center; z-index:9; }
 #install img { width:44px; height:44px; flex:none; }
 #install .t { font-weight:600; }
@@ -75,6 +91,7 @@ button:disabled { opacity:.5; }
       <button class="primary" id="go">搜尋</button>
     </form>
     <div id="results" class="hide">
+      <div class="rhead hide" id="rhead"><button class="back" id="rback" aria-label="返回">‹</button><b id="rname"></b><small id="rsum"></small><button class="chip" id="rmiss">只看還沒有</button></div>
       <ul class="list" id="rlist"></ul>
       <div class="actions sticky"><button id="rclose">取消</button><button class="primary" id="radd">加入</button></div>
     </div>
@@ -90,7 +107,12 @@ button:disabled { opacity:.5; }
     <div class="title">歌庫 <small id="ssum"></small></div>
     <div class="row" style="margin-bottom:6px"><input type="text" id="sfilter" placeholder="找歌" autocomplete="off"><button id="manage">多選</button></div>
     <ul class="list" id="slist"></ul>
+    <div class="pager hide" id="pager"><button id="prev">‹ 上一頁</button><span id="pinfo"></span><button id="next">下一頁 ›</button></div>
     <div class="actions sticky hide" id="sact"><button id="sall">全選</button><button class="primary" id="sdel" disabled>刪除</button></div>
+  </div>
+  <div class="card hide" id="stcard">
+    <div class="title">儲存空間</div>
+    <div id="stbody"></div>
   </div>
 </div>
 <div id="toast"></div>
@@ -168,16 +190,51 @@ function renderQueue() {
     <span class="st ${x.state === "done" ? "done" : x.state === "failed" ? "failed" : ""}">${esc(x.status)}</span></li>`).join("");
 }
 const TRASH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>`;
-const deleting = {};   // 已送出刪除、電腦還沒處理完的歌
+const deleting = {};
+const PAGE = 50; let page = 0;
+// 「歌手 - 歌名」：歌手可以點
+function songHTML(name) {
+  const i = name.indexOf(" - ");
+  if (i <= 0) return esc(name);
+  const ars = name.slice(0, i).split(/,\s*/).filter(Boolean);
+  return ars.map(a => `<span class="ar" data-ar="${esc(a)}">${esc(a)}</span>`).join(", ") + " - " + esc(name.slice(i + 3));
+}
+function preview(name) {
+  const s = (state?.songs || []).find(x => x.name === name);
+  window.open(s?.url || "https://music.youtube.com/search?q=" + encodeURIComponent(name), "_blank");
+}
+function gb(n) { return n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(1) + " GB" : Math.round(n / 1024 ** 2) + " MB"; }
+function renderStore() {
+  const lib = state?.lib, ears = state?.ears || [];
+  $("stcard").classList.toggle("hide", !lib);
+  if (!lib) return;
+  let h = `<div class="store"><span>電腦</span><span>${lib.count} 首・${gb(lib.bytes)}${lib.free != null ? "・剩 " + gb(lib.free) : ""}</span></div>`;
+  if (!ears.length) h += `<div class="store"><span>耳機</span><span>沒插在電腦上</span></div>`;
+  for (const e of ears) {
+    const used = e.total - e.free;
+    h += `<div class="store"><span>${esc(e.name)}</span><span>${e.count} 首・剩 ${gb(e.free)}／${gb(e.total)}</span></div>
+      <div class="space"><i style="width:${e.total ? Math.round(used / e.total * 100) : 0}%"></i></div>`;
+    if (e.missing) h += `<div class="store warn"><span>耳機少 ${e.missing} 首</span><span></span></div>`;
+  }
+  $("stbody").innerHTML = h;
+}   // 已送出刪除、電腦還沒處理完的歌
 function renderSongs() {
   const now = Date.now();
   for (const n in deleting) if (now - deleting[n] > 90000) delete deleting[n];
   const songs = (state?.songs || []).filter(s => !deleting[s.name]), f = $("sfilter").value.trim().toLowerCase();
   const shown = f ? songs.filter(s => s.name.toLowerCase().includes(f)) : songs;
   const kept = new Set([...document.querySelectorAll("#slist input:checked")].map(c => c.dataset.n));
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE));
+  page = Math.min(page, pages - 1);
+  const slice = shown.slice(page * PAGE, page * PAGE + PAGE);
   $("ssum").textContent = songs.length + " 首";
-  $("slist").innerHTML = shown.length ? shown.map(s => `<li${manage ? ` class="pick"` : ""}>${manage ? `<input type="checkbox" data-n="${esc(s.name)}"${kept.has(s.name) ? " checked" : ""}>` : ""}<div class="grow name">${esc(s.name)}</div>${manage ? "" : `<button class="del" data-del="${esc(s.name)}" aria-label="刪除">${TRASH}</button>`}</li>`).join("")
+  $("slist").innerHTML = slice.length ? slice.map(s => manage
+      ? `<li class="pick"><input type="checkbox" data-n="${esc(s.name)}"${kept.has(s.name) ? " checked" : ""}><div class="grow name">${esc(s.name)}</div></li>`
+      : `<li class="song" data-n="${esc(s.name)}"><span class="play" aria-hidden="true"></span><div class="grow name">${songHTML(s.name)}</div><button class="del" data-del="${esc(s.name)}" aria-label="刪除">${TRASH}</button></li>`).join("")
     : `<li class="hint">${songs.length ? "找不到" : "還沒有歌"}</li>`;
+  $("pager").classList.toggle("hide", pages < 2);
+  $("pinfo").textContent = `${page + 1} / ${pages}`;
+  $("prev").disabled = page === 0; $("next").disabled = page >= pages - 1;
   $("sact").classList.toggle("hide", !manage);
   $("manage").textContent = manage ? "完成" : "多選";
   updateDel();
@@ -199,7 +256,7 @@ async function deleteSongs(names) {
 async function pollState() {
   try {
     const s = await getJSON("state.json");
-    if (s !== undefined) { state = s; renderQueue(); renderSongs(); }
+    if (s !== undefined) { state = s; renderQueue(); renderSongs(); renderStore(); }
   } catch (e) { if (e.message === "auth") { $("online").textContent = "金鑰失效，請重新掃 QR code"; return; } }
   renderOnline();
 }
@@ -218,18 +275,8 @@ $("f").onsubmit = async e => {
       $("q").value = "";
       toast(online() ? "電腦開始下載 " + urls.length + " 首" : "電腦開機後會下載 " + urls.length + " 首");
       setTimeout(pollState, 4000);
-    } else if (!online()) {
-      $("results").classList.remove("hide");
-      $("rlist").innerHTML = `<li class="hint">電腦沒開，開了才能搜尋</li>`;
-      $("radd").disabled = true;
     } else {
-      searchId = Date.now().toString(36);
-      hits = [];
-      $("results").classList.remove("hide");
-      $("rlist").innerHTML = `<li class="hint">搜尋中…</li>`;
-      $("radd").disabled = true;
-      await sendCmd({ type: "search", q: text, id: searchId });
-      pollSearch(searchId, Date.now());
+      await startSearch(text, "");
     }
   } catch (err) { toast("送不出去，請檢查網路"); }
   $("go").disabled = false;
@@ -237,28 +284,58 @@ $("f").onsubmit = async e => {
 // 貼上網址就直接送
 $("q").addEventListener("paste", () => setTimeout(() => { if ($("q").value.match(URL_RE)) $("f").requestSubmit(); }, 0));
 
+let viewArtist = "", missOnly = false;
+async function startSearch(q, artist) {
+  viewArtist = artist; missOnly = false;
+  $("rhead").classList.toggle("hide", !artist);
+  $("rname").textContent = artist; $("rsum").textContent = "";
+  $("rmiss").classList.add("hide"); $("rmiss").classList.remove("on");
+  $("results").classList.remove("hide");
+  $("radd").disabled = true; $("radd").textContent = "加入";
+  hits = [];
+  if (!online()) { searchId = null; $("rlist").innerHTML = `<li class="hint">電腦沒開，開了才能搜尋</li>`; return; }
+  searchId = Date.now().toString(36);
+  $("rlist").innerHTML = `<li class="hint">${artist ? "找 " + esc(artist) + " 的歌…" : "搜尋中…"}</li>`;
+  await sendCmd(artist ? { type: "search", q, artist, id: searchId } : { type: "search", q, id: searchId });
+  pollSearch(searchId, Date.now());
+}
+function renderHits(first) {
+  const checked = first ? new Set() : new Set([...document.querySelectorAll("#rlist input:checked")].map(c => +c.dataset.i));
+  if (viewArtist && hits.length) {
+    const have = hits.filter(h => h.downloaded).length;
+    $("rsum").textContent = `熱門 ${hits.length} 首・有 ${have} 首`;
+    $("rmiss").classList.toggle("hide", have === 0 || have === hits.length);
+  }
+  const rows = hits.map((h, i) => [h, i]).filter(([h]) => !(missOnly && h.downloaded));
+  $("rlist").innerHTML = rows.length ? rows.map(([h, i]) => {
+    const on = checked.has(i);
+    const cover = h.thumb ? `<button class="cover" data-play="${i}" aria-label="試聽"><img src="${esc(h.thumb)}" alt="" loading="lazy"></button>` : "";
+    const meta = [h.duration, h.plays && "播放 " + h.plays].filter(Boolean).join("・");
+    const sub = viewArtist ? [h.album] : [h.artist, h.album];
+    return `<li class="pick${on ? " on" : ""}"><input type="checkbox" data-i="${i}" ${on ? "checked" : ""}>${cover}<div class="grow">
+      <div class="name">${esc(h.name)}</div><div class="sub">${esc(sub.filter(Boolean).join("・"))}</div>
+      ${meta ? `<div class="meta">${esc(meta)}</div>` : ""}</div>
+      ${h.downloaded ? `<span class="tag">已下載</span>` : ""}</li>`;
+  }).join("") : `<li class="hint">都有了</li>`;
+  updateAdd();
+}
+$("rmiss").onclick = () => { missOnly = !missOnly; $("rmiss").classList.toggle("on", missOnly); renderHits(false); };
+$("rback").onclick = () => { searchId = null; $("results").classList.add("hide"); };
+function openArtist(a) {
+  startSearch(a, a).catch(() => toast("送不出去，請檢查網路"));
+  $("results").closest(".card").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 async function pollSearch(id, t0) {
   if (id !== searchId) return;
   let r;
   try { r = await getJSON("search/" + id + ".json"); } catch (e) { }
   if (r) {
-    const checked = new Set([...document.querySelectorAll("#rlist input:checked")].map(c => +c.dataset.i));
     const first = !hits.length;
     hits = r.hits || [];
     if (r.error && !hits.length) $("rlist").innerHTML = `<li class="hint">${esc(r.error)}</li>`;
     else if (!hits.length) $("rlist").innerHTML = `<li class="hint">找不到</li>`;
-    else {
-      $("rlist").innerHTML = hits.map((h, i) => {
-        const on = !first && checked.has(i);
-        const cover = h.thumb ? `<button class="cover" data-play="${i}" aria-label="試聽"><img src="${esc(h.thumb)}" alt="" loading="lazy"></button>` : "";
-        const meta = [h.duration, h.plays && "播放 " + h.plays].filter(Boolean).join("・");
-        return `<li class="pick${on ? " on" : ""}"><input type="checkbox" data-i="${i}" ${on ? "checked" : ""}>${cover}<div class="grow">
-          <div class="name">${esc(h.name)}</div><div class="sub">${esc([h.artist, h.album].filter(Boolean).join("・"))}</div>
-          ${meta ? `<div class="meta">${esc(meta)}</div>` : ""}</div>
-          ${h.downloaded ? `<span class="tag">已下載</span>` : ""}</li>`;
-      }).join("");
-      updateAdd();
-    }
+    else renderHits(first);
     if (r.done) return;
   } else if (r === null && Date.now() - t0 > 45000) {
     $("rlist").innerHTML = `<li class="hint">電腦沒有回應，可能沒開機</li>`;
@@ -279,7 +356,7 @@ $("rlist").addEventListener("click", e => {
   const li = e.target.closest("li"); if (!li || e.target.tagName === "INPUT") return;
   const c = li.querySelector("input"); if (c) { c.checked = !c.checked; updateAdd(); }
 });
-$("rclose").onclick = () => { searchId = null; $("results").classList.add("hide"); };
+$("rclose").onclick = () => $("rback").onclick();
 $("radd").onclick = async () => {
   const urls = [...document.querySelectorAll("#rlist input:checked")].map(c => hits[+c.dataset.i].url);
   if (!urls.length) return;
@@ -293,11 +370,18 @@ $("radd").onclick = async () => {
 };
 
 // ── 歌庫管理 ──
-$("sfilter").oninput = renderSongs;
+$("sfilter").oninput = () => { page = 0; renderSongs(); };
+function goPage(d) { page += d; renderSongs(); $("slist").closest(".card").scrollIntoView({ block: "start" }); }
+$("prev").onclick = () => goPage(-1);
+$("next").onclick = () => goPage(1);
 $("manage").onclick = () => { manage = !manage; renderSongs(); };
 $("slist").addEventListener("click", async e => {
   const del = e.target.closest("[data-del]");
   if (del) { if (await deleteSongs([del.dataset.del])) renderSongs(); return; }
+  const ar = e.target.closest("[data-ar]");
+  if (ar && !manage) { openArtist(ar.dataset.ar); return; }
+  const song = e.target.closest("li.song");
+  if (song && !manage) { preview(song.dataset.n); return; }
   if (!manage) return;
   if (e.target.tagName !== "INPUT") { const c = e.target.closest("li")?.querySelector("input"); if (c) c.checked = !c.checked; }
   updateDel();
