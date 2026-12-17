@@ -6,11 +6,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#f4f5f7">
+<meta name="apple-mobile-web-app-title" content="游泳耳機小幫手">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
 <title>游泳耳機小幫手</title>
 <style>
 :root { --accent:#e5484d; --text:#1f2328; --muted:#57606a; --line:#e3e5e8; --bg:#f4f5f7; --ok:#1a7f37; --warn:#bc4c00; --fail:#cf222e; }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 -apple-system,"PingFang TC","Microsoft JhengHei",sans-serif; padding:12px 12px 40px; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 -apple-system,"PingFang TC","Microsoft JhengHei",sans-serif; padding:12px 12px 120px; }
 header { display:flex; align-items:center; justify-content:space-between; margin:4px 2px 12px; }
 h1 { font-size:18px; margin:0; font-weight:600; }
 #online { font-size:13px; color:var(--muted); }
@@ -42,6 +46,11 @@ button:disabled { opacity:.5; }
 #toast.show { opacity:.92; }
 .hide { display:none !important; }
 #pair { text-align:center; padding:40px 16px; color:var(--muted); }
+#install { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); background:#fff; border:1px solid var(--line); border-radius:14px; box-shadow:0 6px 24px rgba(0,0,0,.14); padding:14px; display:flex; gap:12px; align-items:center; z-index:9; }
+#install img { width:44px; height:44px; flex:none; }
+#install .t { font-weight:600; }
+#install .s { font-size:14px; color:var(--muted); }
+#install .x { border:none; background:none; font-size:22px; color:var(--muted); padding:0 4px; align-self:flex-start; }
 </style>
 </head>
 <body>
@@ -75,6 +84,12 @@ button:disabled { opacity:.5; }
   </div>
 </div>
 <div id="toast"></div>
+<div id="install" class="hide">
+  <img src="apple-touch-icon.png" alt="">
+  <div class="grow"><div class="t">加到主畫面</div><div class="s" id="ihow"></div></div>
+  <button class="primary hide" id="ibtn">加入</button>
+  <button class="x" id="iclose" aria-label="關閉">×</button>
+</div>
 
 <script>
 const REPO = "xd1104/swim-helper-data";
@@ -88,7 +103,8 @@ const $ = id => document.getElementById(id);
   if (p.get("d") && p.get("t")) {
     localStorage.setItem("dev", p.get("d"));
     localStorage.setItem("tok", p.get("t"));
-    history.replaceState(null, "", location.pathname);
+  } else if (localStorage.getItem("dev") && localStorage.getItem("tok")) {
+    history.replaceState(null, "", location.pathname + "#d=" + localStorage.getItem("dev") + "&t=" + localStorage.getItem("tok"));
   }
 })();
 const DEV = localStorage.getItem("dev"), TOK = localStorage.getItem("tok");
@@ -249,6 +265,35 @@ $("sdel").onclick = async () => {
 };
 $("retry").onclick = async () => { try { await sendCmd({ type: "retry" }); toast("已送出"); } catch (e) { toast("送不出去"); } };
 
+// ── 提醒加到主畫面 ──
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+let installEvt = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; showInstall(); });
+addEventListener("appinstalled", () => $("install").classList.add("hide"));
+function showInstall() {
+  if (standalone || !DEV) return;
+  if (Date.now() - (+localStorage.getItem("installLater") || 0) < 3 * 864e5) return;
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const inApp = /Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(ua);
+  let how;
+  if (inApp) how = ios ? "請改用 Safari 開啟這個網頁" : "請改用 Chrome 開啟這個網頁";
+  else if (installEvt) how = "像 App 一樣，點圖示就能用";
+  else if (ios) how = "點 Safari 的分享按鈕 → 加入主畫面";
+  else how = "點右上角 ⋮ → 加到主畫面";
+  $("ihow").textContent = how;
+  $("ibtn").classList.toggle("hide", !installEvt || inApp);
+  $("install").classList.remove("hide");
+}
+$("ibtn").onclick = async () => {
+  if (!installEvt) return;
+  installEvt.prompt();
+  const r = await installEvt.userChoice;
+  installEvt = null;
+  if (r.outcome === "accepted") $("install").classList.add("hide");
+};
+$("iclose").onclick = () => { localStorage.setItem("installLater", Date.now()); $("install").classList.add("hide"); };
+
 // ── 開始 ──
 if (!DEV || !TOK) $("pair").classList.remove("hide");
 else {
@@ -256,6 +301,7 @@ else {
   pollState();
   setInterval(() => { if (!document.hidden) pollState(); }, 4000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) pollState(); });
+  setTimeout(showInstall, 1500);
 }
 </script>
 </body>
