@@ -73,6 +73,12 @@ button:disabled { opacity:.5; }
 .cover::after { content:""; position:absolute; right:4px; bottom:4px; width:18px; height:18px; border-radius:50%; background:rgba(29,35,48,.72) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3.5 2.5v5l4-2.5z' fill='%23fff'/%3E%3C/svg%3E") center/12px no-repeat; }
 .add { width:36px; height:36px; flex:none; border-radius:50%; padding:0; border:1.5px solid var(--accent); color:var(--accent); background:#fff; font-size:22px; line-height:1; display:flex; align-items:center; justify-content:center; }
 .add.done { border-color:transparent; color:var(--ok); font-size:18px; }
+.seg { display:flex; background:var(--soft); border-radius:9px; padding:3px; gap:3px; margin-bottom:10px; }
+.seg button { flex:1; border:none; background:none; border-radius:7px; padding:7px 0; font-size:14px; color:var(--muted); }
+.seg small { font-size:12px; color:var(--muted); font-weight:400; margin-left:4px; }
+.seg button.on { background:#fff; color:var(--text); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.1); }
+.tg { width:32px; height:32px; flex:none; border-radius:50%; padding:0; border:1.5px solid var(--accent); color:var(--accent); background:#fff; font-size:19px; line-height:1; display:flex; align-items:center; justify-content:center; }
+.tg.on { background:var(--accent); color:#fff; font-size:15px; }
 .have { font-size:12px; color:var(--warn); background:#fbf6ec; border:1px solid #e6d3ad; border-radius:6px; padding:1px 6px; flex:none; }
 
 /* 歌庫 */
@@ -164,11 +170,12 @@ button.danger { background:var(--fail); border-color:var(--fail); color:#fff; fo
   <!-- 歌庫 -->
   <section id="tab-lib" class="hide">
     <div class="card">
-      <div class="title">歌庫 <small id="ssum"></small></div>
+      <div class="seg hide" id="seg"><button data-v="mine" class="on" id="segmine">我的歌單</button><button data-v="all" id="segall">全部歌庫</button></div>
+      <div class="title" id="strow"><span id="stitle">歌庫</span> <small id="ssum"></small></div>
       <div class="row" style="margin-bottom:6px"><input type="search" id="sfilter" placeholder="在歌庫裡找" autocomplete="off"><button id="manage">多選</button></div>
       <ul class="list" id="slist"></ul>
       <div id="more"></div>
-      <div class="actions sticky hide" id="sact"><button id="sall">全選</button><button class="primary" id="sdel" disabled>刪除</button></div>
+      <div class="actions sticky hide" id="sact"><button id="sall">全選</button><button class="primary" id="sun" disabled>移出歌單</button><button class="primary" id="sadd" disabled>加入歌單</button><button class="danger" id="sdel" disabled>刪除</button></div>
     </div>
     <div class="card hide" id="stcard">
       <div class="title">儲存空間</div>
@@ -239,7 +246,7 @@ async function getJSON(path) {   // 沒變回傳 undefined、不存在回傳 nul
   return JSON.parse(await r.text());
 }
 async function sendCmd(obj) {
-  if (["add", "search", "delete"].includes(obj.type) && curWho()) obj = Object.assign({ who: curWho() }, obj);
+  if (["add", "search", "delete", "list", "unlist"].includes(obj.type) && curWho()) obj = Object.assign({ who: curWho() }, obj);
   const name = Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".json";
   const r = await fetch(API + DEV + "/cmd/" + name, {
     method: "PUT", headers: Object.assign({ "Content-Type": "application/json" }, H()),
@@ -276,6 +283,17 @@ function person() {
   return ps.find(p => p.name === who) || ps.find(p => p.name === state?.current) || { name: "", songs: state?.songs || [], lib: state?.lib };
 }
 function curWho() { return person().name || ""; }
+const multi = () => !!state?.multi;
+function allSongs() { return state?.all || person().songs || []; }   // 整個歌庫（歌名、時間、網址）
+const listOv = {};   // 剛送出的加入／移出歌單（電腦還沒回報前先顯示）
+function mineSet() { return new Set((person().songs || []).map(s => typeof s === "string" ? s : s.name)); }
+function inMine(name, mine) {
+  const o = listOv[name];
+  if (o) { if (mine.has(name) === o.on || Date.now() - o.t > 90000) delete listOv[name]; else return o.on; }
+  return mine.has(name);
+}
+function mySongs() { if (!multi()) return allSongs(); const m = mineSet(); return allSongs().filter(s => inMine(s.name, m)); }
+let libView = "mine";
 function renderPeople() {
   const ps = state?.people || [];
   $("ppl").classList.toggle("hide", ps.length < 2);
@@ -433,8 +451,7 @@ async function pollSearch(id, t0) {
 }
 function have(h) {
   if (h.downloaded) return true;
-  const names = new Set((person().songs || []).map(s => s.name));
-  return h.artist ? names.has(h.artist + " - " + h.name) : false;
+  return h.artist ? mineSet().has(h.artist + " - " + h.name) : false;
 }
 function renderHits() {
   if (viewArtist && hits.length) {
@@ -452,7 +469,7 @@ function renderHits() {
     const artist = !viewArtist && h.artist ? h.artist.split(/,\s*/).map(a => `<span class="ar" data-ar="${esc(a)}">${esc(a)}</span>`).join(", ") : "";
     const sub = [artist, esc(h.album || "")].filter(Boolean).join("・");
     const right = added.has(h.url) ? `<button class="add done" disabled aria-label="已加入">✓</button>`
-      : have(h) ? `<span class="have">已下載</span>`
+      : have(h) ? `<span class="have">${multi() ? "已在歌單" : "已下載"}</span>`
       : `<button class="add" data-add="${i}" aria-label="加入">+</button>`;
     return `<li class="hit" data-i="${i}">${cover}<div class="grow"><div class="name">${esc(h.name)}</div>
       ${sub ? `<div class="sub">${sub}</div>` : ""}${meta ? `<div class="meta">${esc(meta)}</div>` : ""}</div>${right}</li>`;
@@ -469,7 +486,7 @@ $("rlist").addEventListener("click", async e => {
     try {
       await sendCmd({ type: "add", urls: [h.url] });
       added.add(h.url); renderHits();
-      toast(online() ? "開始下載「" + h.name + "」" : "電腦開機後會下載");
+      toast(online() ? (multi() ? `加進${curWho()}的歌單：` : "開始下載：") + h.name : "電腦開機後會加入");
       setTimeout(pollState, 4000);
     } catch (err) { add.disabled = false; toast("送不出去，請檢查網路"); }
     return;
@@ -498,35 +515,70 @@ function songHTML(name) {   // 「歌手 - 歌名」：歌手可以點
   return ars.map(a => `<span class="ar" data-ar="${esc(a)}">${esc(a)}</span>`).join(", ") + " - " + esc(name.slice(i + 3));
 }
 function preview(name) {
-  const s = (person().songs || []).find(x => x.name === name);
+  const s = allSongs().find(x => x.name === name);
   if (s?.url) listen(s.url, name);
   else window.open("https://music.youtube.com/search?q=" + encodeURIComponent(name), "_blank");
 }
+const MINUS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></svg>`;
 function renderSongs() {
   const now = Date.now();
   for (const n in deleting) if (online() && now - deleting[n] > 90000) delete deleting[n];
-  const songs = (person().songs || []).filter(s => !deleting[s.name]), f = $("sfilter").value.trim().toLowerCase();
+  const m = multi(), view = m ? libView : "all", mine = mineSet();
+  $("seg").classList.toggle("hide", !m);
+  $("segmine").innerHTML = esc(curWho() || "我") + "的歌單<small>" + mySongs().filter(s => !deleting[s.name]).length + "</small>";
+  $("segall").innerHTML = "全部歌庫<small>" + allSongs().filter(s => !deleting[s.name]).length + "</small>";
+  $("strow").classList.toggle("hide", m);
+  $("sfilter").placeholder = view === "mine" && m ? "在歌單裡找" : "在歌庫裡找";
+  document.querySelectorAll("#seg button").forEach(b => b.classList.toggle("on", b.dataset.v === view));
+  $("stitle").textContent = !m ? "歌庫" : view === "mine" ? curWho() + "的歌單" : "全部歌庫";
+  const src = view === "mine" ? mySongs() : allSongs();
+  const songs = src.filter(s => !deleting[s.name]), f = $("sfilter").value.trim().toLowerCase();
   const shown = f ? songs.filter(s => s.name.toLowerCase().includes(f)) : songs;
   const kept = new Set([...document.querySelectorAll("#slist input:checked")].map(c => c.dataset.n));
   const slice = shown.slice(0, shownN);
   $("ssum").textContent = songs.length + " 首";
   $("slist").innerHTML = slice.length ? slice.map(s => manage
       ? `<li class="pick"><input type="checkbox" data-n="${esc(s.name)}"${kept.has(s.name) ? " checked" : ""}><div class="grow name">${esc(s.name)}</div></li>`
-      : `<li class="song" data-n="${esc(s.name)}"><span class="play" aria-hidden="true"></span><div class="grow name">${songHTML(s.name)}</div><button class="del" data-del="${esc(s.name)}" aria-label="刪除">${TRASH}</button></li>`).join("")
-    : `<li class="hint">${songs.length ? "找不到" : "還沒有歌"}</li>`;
+      : `<li class="song" data-n="${esc(s.name)}"><span class="play" aria-hidden="true"></span><div class="grow name">${songHTML(s.name)}</div>${
+        !m ? `<button class="del" data-del="${esc(s.name)}" aria-label="刪除">${TRASH}</button>`
+        : view === "mine" ? `<button class="del" data-un="${esc(s.name)}" aria-label="移出歌單">${MINUS}</button>`
+        : `<button class="tg${inMine(s.name, mine) ? " on" : ""}" data-tg="${esc(s.name)}" aria-label="${inMine(s.name, mine) ? "在歌單裡" : "加入歌單"}">${inMine(s.name, mine) ? "✓" : "+"}</button><button class="del" data-del="${esc(s.name)}" aria-label="從歌庫刪除">${TRASH}</button>`
+      }</li>`).join("")
+    : `<li class="hint">${songs.length ? "找不到" : view === "mine" ? "歌單是空的，到「全部歌庫」按 + 加歌" : "還沒有歌"}</li>`;
   moreLeft = shown.length > slice.length;
   $("sact").classList.toggle("hide", !manage);
+  $("sun").classList.toggle("hide", !(m && view === "mine"));
+  $("sadd").classList.toggle("hide", !(m && view === "all"));
+  $("sdel").classList.toggle("hide", m && view === "mine");
   $("manage").textContent = manage ? "完成" : "多選";
   updateDel();
 }
 function updateDel() {
   const n = document.querySelectorAll("#slist input:checked").length;
-  $("sdel").disabled = !n;
-  $("sdel").textContent = n ? `刪除（${n}）` : "刪除";
+  for (const [id, t] of [["sdel", "刪除"], ["sun", "移出歌單"], ["sadd", "加入歌單"]]) {
+    $(id).disabled = !n; $(id).textContent = n ? `${t}（${n}）` : t;
+  }
 }
+async function setList(names, on) {   // 加入／移出這個人的歌單（不刪檔案）
+  if (!on && !await ask(names.length === 1 ? `把「${names[0]}」移出${curWho()}的歌單？` : `把這 ${names.length} 首移出${curWho()}的歌單？`,
+    "歌還留在歌庫，之後可以再加回來", "移出", false)) return false;
+  try {
+    await sendCmd({ type: on ? "list" : "unlist", names });
+    names.forEach(n => listOv[n] = { on, t: Date.now() });
+    toast((on ? "已加進" : "已移出") + curWho() + "的歌單");
+    setTimeout(pollState, 4000);
+    return true;
+  } catch (e) { toast("送不出去，請檢查網路"); return false; }
+}
+$("seg").addEventListener("click", e => {
+  const b = e.target.closest("[data-v]"); if (!b) return;
+  libView = b.dataset.v; localStorage.setItem("libView", libView);
+  manage = false; shownN = PAGE; renderSongs(); scrollTo(0, 0);
+});
+libView = localStorage.getItem("libView") || "mine";
 async function deleteSongs(names) {
-  if (!await ask(names.length === 1 ? `刪除「${names[0]}」？` : `刪除這 ${names.length} 首？`,
-    "會放到電腦的資源回收筒", "刪除")) return false;
+  if (!await ask((multi() ? "從歌庫刪除" : "刪除") + (names.length === 1 ? `「${names[0]}」？` : `這 ${names.length} 首？`),
+    multi() ? "每個人的歌單都會拿掉，檔案放到電腦的資源回收筒" : "會放到電腦的資源回收筒", "刪除")) return false;
   try {
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
     await sendCmd({ type: "delete", names, id });
@@ -550,6 +602,10 @@ $("manage").onclick = () => { manage = !manage; renderSongs(); };
 $("slist").addEventListener("click", async e => {
   const del = e.target.closest("[data-del]");
   if (del) { if (await deleteSongs([del.dataset.del])) renderSongs(); return; }
+  const un = e.target.closest("[data-un]");
+  if (un) { if (await setList([un.dataset.un], false)) renderSongs(); return; }
+  const tg = e.target.closest("[data-tg]");
+  if (tg) { if (await setList([tg.dataset.tg], !tg.classList.contains("on"))) renderSongs(); return; }
   const ar = e.target.closest("[data-ar]");
   if (ar && !manage) { openArtist(ar.dataset.ar); return; }
   const song = e.target.closest("li.song");
@@ -562,6 +618,14 @@ $("sall").onclick = () => {
   const cs = [...document.querySelectorAll("#slist input")], all = cs.every(c => c.checked);
   cs.forEach(c => c.checked = !all); updateDel();
 };
+$("sun").onclick = async () => {
+  const names = [...document.querySelectorAll("#slist input:checked")].map(c => c.dataset.n);
+  if (names.length && await setList(names, false)) { manage = false; renderSongs(); }
+};
+$("sadd").onclick = async () => {
+  const names = [...document.querySelectorAll("#slist input:checked")].map(c => c.dataset.n);
+  if (names.length && await setList(names, true)) { manage = false; renderSongs(); }
+};
 $("sdel").onclick = async () => {
   const names = [...document.querySelectorAll("#slist input:checked")].map(c => c.dataset.n);
   if (names.length && await deleteSongs(names)) { manage = false; renderSongs(); }
@@ -569,10 +633,11 @@ $("sdel").onclick = async () => {
 
 function gb(n) { return n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(1) + " GB" : Math.round(n / 1024 ** 2) + " MB"; }
 function renderStore() {
-  const lib = person().lib, ears = state?.ears || [];
+  const lib = state?.alllib || person().lib, ears = state?.ears || [];
   $("stcard").classList.toggle("hide", !lib);
   if (!lib) return;
-  let h = `<div class="store"><span>電腦</span><span>${lib.count} 首・${gb(lib.bytes)}${lib.free != null ? "・剩 " + gb(lib.free) : ""}</span></div>`;
+  let h = `<div class="store"><span>電腦歌庫</span><span>${lib.count} 首・${gb(lib.bytes)}${lib.free != null ? "・剩 " + gb(lib.free) : ""}</span></div>`;
+  if (multi()) h += `<div class="store"><span>${esc(curWho())}的歌單</span><span>${mySongs().length} 首</span></div>`;
   if (!ears.length) h += `<div class="store"><span>耳機</span><span>沒插在電腦上</span></div>`;
   for (const e of ears) {
     const used = e.total - e.free;
