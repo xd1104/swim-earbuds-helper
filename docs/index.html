@@ -50,7 +50,9 @@ button:disabled { opacity:.5; }
 .ppl { display:flex; gap:6px; overflow-x:auto; margin:0 0 12px; padding:2px; scrollbar-width:none; }
 .ppl::-webkit-scrollbar { display:none; }
 .ppl button { flex:none; border-radius:18px; padding:7px 16px; background:#fff; }
-body[data-tab=lib] #ppl { display:none; }
+body[data-tab=lib] #ppl, body[data-tab=find] #ppl { display:none; }
+#whos .opts { display:flex; flex-direction:column; gap:8px; margin:4px 0 12px; }
+#whos .opts button { padding:13px; font-size:16px; }
 .ppl button.on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
 
 /* 找歌 */
@@ -118,10 +120,12 @@ nav .badge i { position:absolute; top:-4px; right:-10px; min-width:16px; height:
 #install .x { align-self:flex-start; }
 #ask { position:fixed; inset:0; z-index:20; }
 #ask .bg { position:absolute; inset:0; background:rgba(20,24,32,.38); }
-#ask .box { position:absolute; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); background:#fff; border-radius:16px; padding:18px 16px 14px; box-shadow:0 10px 30px rgba(0,0,0,.2); }
-#ask .t { font-weight:600; font-size:17px; overflow-wrap:anywhere; }
-#ask .s { color:var(--muted); font-size:14px; margin:4px 0 16px; }
-#ask button { flex:1; padding:12px; }
+#whos { position:fixed; inset:0; z-index:20; }
+#whos .bg { position:absolute; inset:0; background:rgba(0,0,0,.35); }
+#whos .box, #ask .box { position:absolute; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); background:#fff; border-radius:16px; padding:18px 16px 14px; box-shadow:0 10px 30px rgba(0,0,0,.2); }
+#whos .t, #ask .t { font-weight:600; font-size:17px; overflow-wrap:anywhere; }
+#whos .s, #ask .s { color:var(--muted); font-size:14px; margin:4px 0 16px; }
+#ask button, #whos .row button { flex:1; padding:12px; }
 button.danger { background:var(--fail); border-color:var(--fail); color:#fff; font-weight:600; }
 .sub.fail { color:var(--fail); }
 #more { height:1px; }
@@ -196,6 +200,7 @@ button.danger { background:var(--fail); border-color:var(--fail); color:#fff; fo
 </div>
 <div id="toast"></div>
 <div id="ask" class="hide"><div class="bg" id="askbg"></div><div class="box"><div class="t" id="askt"></div><div class="s" id="asks"></div><div class="row"><button id="askno">取消</button><button class="danger" id="askyes"></button></div></div></div>
+<div id="whos" class="hide"><div class="bg" id="whosbg"></div><div class="box"><div class="t">給誰聽？</div><div class="s" id="whossub"></div><div class="opts" id="whosopts"></div><div class="row"><button id="whosno">取消</button></div></div></div>
 <div id="install" class="sheet hide">
   <img src="apple-touch-icon.png" alt="">
   <div class="grow"><div class="t">加到主畫面</div><div class="s" id="ihow"></div></div>
@@ -230,6 +235,19 @@ function ask(title, sub, yes, danger = true) {   // 自己的確認框（不用�
     $("askyes").onclick = () => done(true); $("askno").onclick = $("askbg").onclick = () => done(false);
   });
 }
+function pickWho(sub) {   // 下載前選給誰；只有一個人就不用問 → []，取消 → null
+  const ps = state?.people || [];
+  if (!multi() || ps.length < 2) return Promise.resolve([]);
+  return new Promise(res => {
+    $("whossub").textContent = sub || "";
+    $("whosopts").innerHTML = `<button class="primary" data-to="*">所有人</button>` + ps.map(p => `<button data-to="${esc(p.name)}">${esc(p.name)}</button>`).join("");
+    $("whos").classList.remove("hide");
+    const done = v => { $("whos").classList.add("hide"); $("whosopts").onclick = $("whosno").onclick = $("whosbg").onclick = null; res(v); };
+    $("whosopts").onclick = e => { const b = e.target.closest("[data-to]"); if (b) done([b.dataset.to]); };
+    $("whosno").onclick = $("whosbg").onclick = () => done(null);
+  });
+}
+function toWhom(to) { return !to.length ? "" : to[0] === "*" ? "所有人" : to.join("、"); }
 function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 function b64(s) { return btoa(unescape(encodeURIComponent(s))); }
 const H = () => ({ Authorization: "Bearer " + TOK, "X-GitHub-Api-Version": "2022-11-28" });
@@ -247,7 +265,7 @@ async function getJSON(path) {   // 沒變回傳 undefined、不存在回傳 nul
   return JSON.parse(await r.text());
 }
 async function sendCmd(obj) {
-  if (["add", "search", "delete", "list", "unlist"].includes(obj.type) && curWho()) obj = Object.assign({ who: curWho() }, obj);
+  if (["list", "unlist"].includes(obj.type) && curWho()) obj = Object.assign({ who: curWho() }, obj);
   const name = Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".json";
   const r = await fetch(API + DEV + "/cmd/" + name, {
     method: "PUT", headers: Object.assign({ "Content-Type": "application/json" }, H()),
@@ -316,9 +334,8 @@ function renderAll() { renderPeople(); renderQueue(); if (!manage) renderSongs()
 
 // ── 下載中 ──
 function renderQueue() {
-  const me = curWho();
   const ORDER = { running: 0, queued: 1, failed: 2, stopped: 2, done: 3 };
-  const q = (state?.queue || []).filter(x => !x.who || !me || x.who === me).slice().reverse()
+  const q = (state?.queue || []).slice().reverse()
     .sort((a, b) => (ORDER[a.state] ?? 4) - (ORDER[b.state] ?? 4));
   const active = q.filter(x => x.state === "running" || x.state === "queued").length;
   $("dlbadge").textContent = active; $("dlbadge").classList.toggle("hide", !active);
@@ -359,9 +376,11 @@ async function submitSearch() {
   $("q").blur();
   try {
     if (urls) {
-      await sendCmd({ type: "add", urls });
+      const to = await pickWho(urls.length > 1 ? urls.length + " 首" : "");
+      if (!to) return;
+      await sendCmd({ type: "add", urls, to });
       $("q").value = ""; $("qclr").classList.add("hide");
-      toast(online() ? "電腦開始下載 " + urls.length + " 首" : "電腦開機後會下載 " + urls.length + " 首");
+      toast((online() ? "電腦開始下載 " : "電腦開機後會下載 ") + urls.length + " 首" + (to.length ? "，給" + toWhom(to) : ""));
       setTimeout(pollState, 4000);
     } else {
       remember(text);
@@ -428,9 +447,11 @@ function openArtist(a) {
 }
 $("addall").onclick = async () => {
   const urls = hits.filter(h => !have(h) && !added.has(h.url)).map(h => h.url);
-  if (!urls.length || !await ask(`加入 ${viewArtist} 的 ${urls.length} 首？`, "電腦會一首一首下載", "加入", false)) return;
+  if (!urls.length) return;
+  const to = multi() ? await pickWho(`${viewArtist} 的 ${urls.length} 首`) : [];
+  if (!to || (!to.length && !await ask(`加入 ${viewArtist} 的 ${urls.length} 首？`, "電腦會一首一首下載", "加入", false))) return;
   try {
-    await sendCmd({ type: "add", urls });
+    await sendCmd({ type: "add", urls, to });
     urls.forEach(u => added.add(u)); renderHits();
     toast(online() ? "開始下載 " + urls.length + " 首" : "電腦開機後會下載");
     setTimeout(pollState, 4000);
@@ -456,7 +477,7 @@ async function pollSearch(id, t0) {
 }
 function have(h) {
   if (h.downloaded) return true;
-  return h.artist ? mineSet().has(h.artist + " - " + h.name) : false;
+  return h.artist ? allSongs().some(s => s.name === h.artist + " - " + h.name) : false;
 }
 function renderHits() {
   if (viewArtist && hits.length) {
@@ -474,7 +495,7 @@ function renderHits() {
     const artist = !viewArtist && h.artist ? h.artist.split(/,\s*/).map(a => `<span class="ar" data-ar="${esc(a)}">${esc(a)}</span>`).join(", ") : "";
     const sub = [artist, esc(h.album || "")].filter(Boolean).join("・");
     const right = added.has(h.url) ? `<button class="add done" disabled aria-label="已加入">✓</button>`
-      : have(h) ? `<span class="have">${multi() ? "已在歌單" : "已下載"}</span>`
+      : have(h) ? `<span class="have">已下載</span>`
       : `<button class="add" data-add="${i}" aria-label="加入">+</button>`;
     return `<li class="hit" data-i="${i}">${cover}<div class="grow"><div class="name">${esc(h.name)}</div>
       ${sub ? `<div class="sub">${sub}</div>` : ""}${meta ? `<div class="meta">${esc(meta)}</div>` : ""}</div>${right}</li>`;
@@ -487,11 +508,13 @@ $("rlist").addEventListener("click", async e => {
   const add = e.target.closest("[data-add]");
   if (add) {
     const h = hits[+add.dataset.add];
+    const to = await pickWho(h.name);
+    if (!to) return;
     add.disabled = true;
     try {
-      await sendCmd({ type: "add", urls: [h.url] });
+      await sendCmd({ type: "add", urls: [h.url], to });
       added.add(h.url); renderHits();
-      toast(online() ? (multi() ? `加進${curWho()}的歌單：` : "開始下載：") + h.name : "電腦開機後會加入");
+      toast((online() ? "開始下載：" : "電腦開機後會下載：") + h.name + (to.length ? "，給" + toWhom(to) : ""));
       setTimeout(pollState, 4000);
     } catch (err) { add.disabled = false; toast("送不出去，請檢查網路"); }
     return;
