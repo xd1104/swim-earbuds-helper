@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f4f5f7">
+<title>游泳耳機小幫手</title>
+<style>
+:root { --accent:#e5484d; --text:#1f2328; --muted:#57606a; --line:#e3e5e8; --bg:#f4f5f7; --ok:#1a7f37; --warn:#bc4c00; --fail:#cf222e; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 -apple-system,"PingFang TC","Microsoft JhengHei",sans-serif; padding:12px 12px 40px; }
+header { display:flex; align-items:center; justify-content:space-between; margin:4px 2px 12px; }
+h1 { font-size:18px; margin:0; font-weight:600; }
+#online { font-size:13px; color:var(--muted); }
+#online.on::before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--ok); margin-right:5px; }
+.card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:12px; }
+.row { display:flex; gap:8px; }
+input[type=text] { flex:1; min-width:0; font-size:16px; padding:11px 12px; border:1px solid #d0d4d9; border-radius:8px; outline:none; }
+input[type=text]:focus { border-color:var(--accent); }
+button { font-size:15px; padding:10px 14px; border-radius:8px; border:1px solid #d0d4d9; background:#fff; color:var(--text); }
+button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+button:disabled { opacity:.5; }
+.title { display:flex; justify-content:space-between; align-items:center; font-weight:600; margin-bottom:6px; }
+.title small { font-weight:400; color:var(--muted); font-size:13px; }
+.list { list-style:none; margin:0; padding:0; }
+.list li { display:flex; align-items:center; gap:10px; padding:10px 2px; border-top:1px solid #f0f1f3; }
+.list li:first-child { border-top:none; }
+.list input[type=checkbox] { width:22px; height:22px; accent-color:var(--accent); flex:none; }
+.grow { flex:1; min-width:0; }
+.name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sub { font-size:13px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tag { font-size:12px; color:var(--warn); background:#fff8f1; border:1px solid #f0b37e; border-radius:6px; padding:1px 6px; flex:none; }
+.bar { height:6px; background:#eceef1; border-radius:3px; margin-top:5px; overflow:hidden; }
+.bar > i { display:block; height:100%; background:var(--accent); }
+.st { font-size:13px; flex:none; color:var(--muted); }
+.st.done { color:var(--ok); } .st.failed { color:var(--fail); }
+.hint { color:var(--muted); font-size:14px; padding:8px 2px; }
+.actions { display:flex; justify-content:flex-end; gap:8px; margin-top:8px; }
+#toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#1f2328; color:#fff; padding:9px 16px; border-radius:20px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; }
+#toast.show { opacity:.92; }
+.hide { display:none !important; }
+#pair { text-align:center; padding:40px 16px; color:var(--muted); }
+</style>
+</head>
+<body>
+<header><h1>游泳耳機小幫手</h1><span id="online"></span></header>
+
+<div id="pair" class="card hide">請用電腦上的小幫手：手機遙控 → 掃 QR code</div>
+
+<div id="app" class="hide">
+  <div class="card">
+    <form class="row" id="f">
+      <input type="text" id="q" placeholder="貼上網址，或輸入歌名搜尋" autocomplete="off" enterkeyhint="search">
+      <button class="primary" id="go">搜尋</button>
+    </form>
+    <div id="results" class="hide">
+      <ul class="list" id="rlist"></ul>
+      <div class="actions"><button id="rclose">取消</button><button class="primary" id="radd">加入</button></div>
+    </div>
+  </div>
+
+  <div class="card" id="qcard">
+    <div class="title">下載清單 <small id="qsum"></small></div>
+    <ul class="list" id="qlist"></ul>
+    <div class="actions hide" id="qact"><button id="retry">重新下載失敗的</button></div>
+  </div>
+
+  <div class="card">
+    <div class="title">歌庫 <small id="ssum"></small></div>
+    <div class="row" style="margin-bottom:6px"><input type="text" id="sfilter" placeholder="找歌" autocomplete="off"><button id="manage">管理</button></div>
+    <ul class="list" id="slist"></ul>
+    <div class="actions hide" id="sact"><button id="sdel">刪除</button></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+const REPO = "xd1104/swim-helper-data";
+const API = "https://api.github.com/repos/" + REPO + "/contents/devices/";
+const URL_RE = /https?:\/\/[\w\-.~:/?#\[\]@!$&*+,;=%]+?(?=https?:\/\/|[^\w\-.~:/?#\[\]@!$&*+,;=%]|$)/g;
+const $ = id => document.getElementById(id);
+
+// 綁定：網址 #d=裝置&t=金鑰 → 存在手機上，再把網址清乾淨
+(function () {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (p.get("d") && p.get("t")) {
+    localStorage.setItem("dev", p.get("d"));
+    localStorage.setItem("tok", p.get("t"));
+    history.replaceState(null, "", location.pathname);
+  }
+})();
+const DEV = localStorage.getItem("dev"), TOK = localStorage.getItem("tok");
+
+function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("show"), 2200); }
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function b64(s) { return btoa(unescape(encodeURIComponent(s))); }
+const H = () => ({ Authorization: "Bearer " + TOK, "X-GitHub-Api-Version": "2022-11-28" });
+
+const etags = {};
+async function getJSON(path) {   // 沒變回傳 undefined、不存在回傳 null
+  const h = Object.assign({ Accept: "application/vnd.github.raw+json" }, H());
+  if (etags[path]) h["If-None-Match"] = etags[path];
+  const r = await fetch(API + DEV + "/" + path, { headers: h, cache: "no-store" });
+  if (r.status === 304) return undefined;
+  if (r.status === 404) return null;
+  if (r.status === 401 || r.status === 403) throw new Error("auth");
+  if (!r.ok) throw new Error(r.status);
+  etags[path] = r.headers.get("ETag");
+  return JSON.parse(await r.text());
+}
+async function sendCmd(obj) {
+  const name = Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".json";
+  const r = await fetch(API + DEV + "/cmd/" + name, {
+    method: "PUT", headers: Object.assign({ "Content-Type": "application/json" }, H()),
+    body: JSON.stringify({ message: "cmd", content: b64(JSON.stringify(obj)) })
+  });
+  if (!r.ok) throw new Error(r.status);
+}
+
+// ── 狀態（下載清單、歌庫） ──
+let state = null, manage = false;
+function ago(sec) { const m = Math.round((Date.now() / 1000 - sec) / 60); return m < 1 ? "剛剛" : m < 60 ? m + " 分鐘前" : m < 1440 ? Math.round(m / 60) + " 小時前" : Math.round(m / 1440) + " 天前"; }
+function renderOnline() {
+  const o = $("online");
+  if (!state) { o.textContent = "等待電腦回應…"; o.className = ""; return; }
+  const fresh = Date.now() / 1000 - state.seen < 400;
+  o.className = fresh ? "on" : "";
+  o.textContent = fresh ? "電腦開著" : "電腦最後上線 " + ago(state.seen);
+}
+function renderQueue() {
+  const q = (state?.queue || []).slice().reverse();
+  $("qcard").classList.toggle("hide", !q.length);
+  const cnt = s => q.filter(x => x.state === s).length;
+  const parts = [["running", "下載中"], ["queued", "排隊"], ["done", "完成"], ["failed", "失敗"]].filter(([s]) => cnt(s)).map(([s, l]) => l + " " + cnt(s));
+  $("qsum").textContent = parts.join("・");
+  $("qact").classList.toggle("hide", !q.some(x => x.state === "failed" || x.state === "stopped"));
+  $("qlist").innerHTML = q.map(x => `<li><div class="grow"><div class="name">${esc(x.title)}</div>
+    ${x.state === "running" ? `<div class="bar"><i style="width:${x.progress | 0}%"></i></div>` : ""}</div>
+    <span class="st ${x.state === "done" ? "done" : x.state === "failed" ? "failed" : ""}">${esc(x.status)}</span></li>`).join("");
+}
+function renderSongs() {
+  const songs = state?.songs || [], f = $("sfilter").value.trim().toLowerCase();
+  const shown = f ? songs.filter(s => s.name.toLowerCase().includes(f)) : songs;
+  $("ssum").textContent = songs.length + " 首";
+  $("slist").innerHTML = shown.length ? shown.map(s => `<li>${manage ? `<input type="checkbox" data-n="${esc(s.name)}">` : ""}<div class="grow name">${esc(s.name)}</div></li>`).join("")
+    : `<li class="hint">${songs.length ? "找不到" : "還沒有歌"}</li>`;
+  $("sact").classList.toggle("hide", !manage);
+  $("manage").textContent = manage ? "完成" : "管理";
+}
+async function pollState() {
+  try {
+    const s = await getJSON("state.json");
+    if (s !== undefined) { state = s; renderQueue(); renderSongs(); }
+  } catch (e) { if (e.message === "auth") { $("online").textContent = "金鑰失效，請重新掃 QR code"; return; } }
+  renderOnline();
+}
+
+// ── 搜尋／貼網址 ──
+let searchId = null, hits = [];
+$("f").onsubmit = async e => {
+  e.preventDefault();
+  const text = $("q").value.trim();
+  if (!text) return;
+  const urls = text.match(URL_RE);
+  $("go").disabled = true;
+  try {
+    if (urls) {
+      await sendCmd({ type: "add", urls });
+      $("q").value = "";
+      toast("已送出 " + urls.length + " 首");
+    } else {
+      searchId = Date.now().toString(36);
+      hits = [];
+      $("results").classList.remove("hide");
+      $("rlist").innerHTML = `<li class="hint">搜尋中…</li>`;
+      $("radd").disabled = true;
+      await sendCmd({ type: "search", q: text, id: searchId });
+      pollSearch(searchId, Date.now());
+    }
+  } catch (err) { toast("送不出去，請檢查網路"); }
+  $("go").disabled = false;
+};
+// 貼上網址就直接送
+$("q").addEventListener("paste", () => setTimeout(() => { if ($("q").value.match(URL_RE)) $("f").requestSubmit(); }, 0));
+
+async function pollSearch(id, t0) {
+  if (id !== searchId) return;
+  let r;
+  try { r = await getJSON("search/" + id + ".json"); } catch (e) { }
+  if (r) {
+    const checked = new Set([...document.querySelectorAll("#rlist input:checked")].map(c => +c.dataset.i));
+    const first = !hits.length;
+    hits = r.hits || [];
+    if (r.error && !hits.length) $("rlist").innerHTML = `<li class="hint">${esc(r.error)}</li>`;
+    else if (!hits.length) $("rlist").innerHTML = `<li class="hint">找不到</li>`;
+    else {
+      $("rlist").innerHTML = hits.map((h, i) => {
+        const on = first ? (i === 0 && !h.downloaded) : checked.has(i);
+        return `<li><input type="checkbox" data-i="${i}" ${on ? "checked" : ""}><div class="grow">
+          <div class="name">${esc(h.name)}</div><div class="sub">${esc([h.artist, h.duration].filter(Boolean).join("・"))}</div></div>
+          ${h.downloaded ? `<span class="tag">已下載</span>` : ""}</li>`;
+      }).join("");
+      updateAdd();
+    }
+    if (r.done) return;
+  } else if (r === null && Date.now() - t0 > 45000) {
+    $("rlist").innerHTML = `<li class="hint">電腦沒有回應，可能沒開機</li>`;
+    return;
+  }
+  setTimeout(() => pollSearch(id, t0), 2000);
+}
+function updateAdd() {
+  const n = document.querySelectorAll("#rlist input:checked").length;
+  $("radd").disabled = !n;
+  $("radd").textContent = n ? `加入（${n}）` : "加入";
+}
+$("rlist").addEventListener("change", updateAdd);
+$("rlist").addEventListener("click", e => {
+  const li = e.target.closest("li"); if (!li || e.target.tagName === "INPUT") return;
+  const c = li.querySelector("input"); if (c) { c.checked = !c.checked; updateAdd(); }
+});
+$("rclose").onclick = () => { searchId = null; $("results").classList.add("hide"); };
+$("radd").onclick = async () => {
+  const urls = [...document.querySelectorAll("#rlist input:checked")].map(c => hits[+c.dataset.i].url);
+  if (!urls.length) return;
+  $("radd").disabled = true;
+  try {
+    await sendCmd({ type: "add", urls });
+    toast("已送出 " + urls.length + " 首");
+    searchId = null; $("results").classList.add("hide"); $("q").value = "";
+  } catch (e) { toast("送不出去，請檢查網路"); $("radd").disabled = false; }
+};
+
+// ── 歌庫管理 ──
+$("sfilter").oninput = renderSongs;
+$("manage").onclick = () => { manage = !manage; renderSongs(); };
+$("slist").addEventListener("click", e => {
+  if (!manage || e.target.tagName === "INPUT") return;
+  const c = e.target.closest("li")?.querySelector("input"); if (c) c.checked = !c.checked;
+});
+$("sdel").onclick = async () => {
+  const names = [...document.querySelectorAll("#slist input:checked")].map(c => c.dataset.n);
+  if (!names.length) return toast("先勾選要刪的歌");
+  if (!confirm(`要刪除這 ${names.length} 首嗎？\n（會丟到電腦的資源回收筒）`)) return;
+  try { await sendCmd({ type: "delete", names }); toast("已送出"); manage = false; renderSongs(); }
+  catch (e) { toast("送不出去，請檢查網路"); }
+};
+$("retry").onclick = async () => { try { await sendCmd({ type: "retry" }); toast("已送出"); } catch (e) { toast("送不出去"); } };
+
+// ── 開始 ──
+if (!DEV || !TOK) $("pair").classList.remove("hide");
+else {
+  $("app").classList.remove("hide");
+  pollState();
+  setInterval(() => { if (!document.hidden) pollState(); }, 4000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) pollState(); });
+}
+</script>
+</body>
+</html>
