@@ -266,6 +266,7 @@ async function getJSON(path) {   // 沒變回傳 undefined、不存在回傳 nul
 }
 async function sendCmd(obj) {
   if (["list", "unlist"].includes(obj.type) && curWho()) obj = Object.assign({ who: curWho() }, obj);
+  if (obj.type === "add" && obj.to?.length === 1 && obj.to[0] !== "*") obj.who = obj.to[0];   // 還沒更新的電腦看 who
   const name = Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".json";
   const r = await fetch(API + DEV + "/cmd/" + name, {
     method: "PUT", headers: Object.assign({ "Content-Type": "application/json" }, H()),
