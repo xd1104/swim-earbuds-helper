@@ -12,75 +12,107 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <title>游泳耳機小幫手</title>
 <style>
-:root { --accent:#1f3a5f; --text:#1d2330; --muted:#6b6f78; --line:#e4e2dc; --bg:#f6f5f2; --ok:#3d6b5a; --warn:#9a6b1f; --fail:#a8433a; }
+:root { --accent:#1f3a5f; --text:#1d2330; --muted:#6b6f78; --line:#e4e2dc; --soft:#f0efea; --bg:#f6f5f2; --ok:#3d6b5a; --warn:#9a6b1f; --fail:#a8433a; --nav:64px; }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 -apple-system,"PingFang TC","Microsoft JhengHei",sans-serif; padding:12px 12px 120px; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 -apple-system,"PingFang TC","Microsoft JhengHei",sans-serif; padding:12px 12px calc(var(--nav) + 24px + env(safe-area-inset-bottom)); }
 header { display:flex; align-items:center; justify-content:space-between; margin:4px 2px 12px; }
 h1 { font-size:18px; margin:0; font-weight:600; letter-spacing:.06em; }
 #online { font-size:13px; color:var(--muted); }
 #online.on::before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--ok); margin-right:5px; }
 .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:12px; }
 .row { display:flex; gap:8px; }
-input[type=text] { flex:1; min-width:0; font-size:16px; padding:11px 12px; border:1px solid #d9d6ce; border-radius:8px; outline:none; }
-input[type=text]:focus { border-color:var(--accent); }
-button { font-size:15px; padding:10px 14px; border-radius:8px; border:1px solid #d9d6ce; background:#fff; color:var(--text); }
+input[type=text], input[type=search] { flex:1; min-width:0; font-size:16px; padding:11px 12px; border:1px solid #d9d6ce; border-radius:8px; outline:none; background:#fff; color:var(--text); -webkit-appearance:none; }
+input:focus { border-color:var(--accent); }
+input[type=search]::-webkit-search-cancel-button { display:none; }
+button { font-size:15px; padding:10px 14px; border-radius:8px; border:1px solid #d9d6ce; background:#fff; color:var(--text); font-family:inherit; }
 button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
 button:disabled { opacity:.5; }
 .title { display:flex; justify-content:space-between; align-items:center; font-weight:600; margin-bottom:6px; }
 .title small { font-weight:400; color:var(--muted); font-size:13px; }
 .list { list-style:none; margin:0; padding:0; }
-.list li { display:flex; align-items:center; gap:10px; padding:10px 2px; border-top:1px solid #f0efea; }
+.list li { display:flex; align-items:center; gap:10px; padding:10px 2px; border-top:1px solid var(--soft); }
 .list li:first-child { border-top:none; }
 .list input[type=checkbox] { width:22px; height:22px; accent-color:var(--accent); flex:none; }
 .grow { flex:1; min-width:0; }
 .name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.sub { font-size:13px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.tag { font-size:12px; color:var(--warn); background:#fbf6ec; border:1px solid #e6d3ad; border-radius:6px; padding:1px 6px; flex:none; }
+.sub, .meta { font-size:13px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .bar { height:6px; background:#ecebe6; border-radius:3px; margin-top:5px; overflow:hidden; }
 .bar > i { display:block; height:100%; background:var(--accent); }
 .st { font-size:13px; flex:none; color:var(--muted); }
 .st.done { color:var(--ok); } .st.failed { color:var(--fail); }
-.hint { color:var(--muted); font-size:14px; padding:8px 2px; }
+.hint { color:var(--muted); font-size:14px; padding:14px 2px; justify-content:center; }
 .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:8px; }
-#toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#1d2330; color:#fff; padding:9px 16px; border-radius:20px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; white-space:nowrap; }
-#toast.show { opacity:.92; }
 .hide { display:none !important; }
 #pair { text-align:center; padding:40px 16px; color:var(--muted); }
-.cover { position:relative; width:52px; height:52px; flex:none; border-radius:8px; overflow:hidden; background:#ecebe6; border:none; padding:0; }
+.ar { color:var(--accent); text-decoration:underline; text-decoration-color:#b9c3d1; text-underline-offset:4px; cursor:pointer; }
+
+/* 誰的歌 */
+.ppl { display:flex; gap:6px; overflow-x:auto; margin:0 0 12px; padding:2px; scrollbar-width:none; }
+.ppl::-webkit-scrollbar { display:none; }
+.ppl button { flex:none; border-radius:18px; padding:7px 16px; background:#fff; }
+.ppl button.on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+
+/* 找歌 */
+.sbox { position:relative; }
+.sbox input { padding-right:38px; }
+.clr { position:absolute; right:4px; top:50%; transform:translateY(-50%); border:none; background:none; color:#a5a39c; font-size:20px; padding:4px 8px; }
+#sugg { position:absolute; left:0; right:0; top:calc(100% + 4px); background:#fff; border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.12); z-index:5; padding:4px 0; }
+#sugg div { padding:10px 14px; font-size:15px; }
+#sugg div:active { background:var(--soft); }
+.chips { display:flex; flex-wrap:wrap; gap:8px; }
+.chips button { font-size:14px; padding:6px 12px; border-radius:16px; background:#fff; }
+.rhead { display:flex; align-items:center; gap:6px; margin:2px 0 6px; min-height:32px; }
+.rhead b { font-size:17px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.rhead small { color:var(--muted); font-size:13px; flex:none; }
+.back { border:none; background:none; padding:0 6px 0 0; font-size:26px; line-height:1; color:var(--text); }
+.chip { font-size:13px; padding:5px 10px; border-radius:14px; margin-left:auto; flex:none; }
+.chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+.hit { cursor:pointer; }
+.cover { position:relative; width:52px; height:52px; flex:none; border-radius:8px; overflow:hidden; background:#ecebe6; }
 .cover img { width:100%; height:100%; object-fit:cover; display:block; }
 .cover::after { content:""; position:absolute; right:4px; bottom:4px; width:18px; height:18px; border-radius:50%; background:rgba(29,35,48,.72) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3.5 2.5v5l4-2.5z' fill='%23fff'/%3E%3C/svg%3E") center/12px no-repeat; }
-.list li.pick { cursor:pointer; }
-.list li.pick.on { background:#eef2f7; border-radius:8px; }
-.meta { font-size:13px; color:var(--muted); }
+.add { width:36px; height:36px; flex:none; border-radius:50%; padding:0; border:1.5px solid var(--accent); color:var(--accent); background:#fff; font-size:22px; line-height:1; display:flex; align-items:center; justify-content:center; }
+.add.done { border-color:transparent; color:var(--ok); font-size:18px; }
+.have { font-size:12px; color:var(--warn); background:#fbf6ec; border:1px solid #e6d3ad; border-radius:6px; padding:1px 6px; flex:none; }
+
+/* 歌庫 */
+.play { width:30px; height:30px; flex:none; border-radius:50%; border:1px solid var(--line); background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3.8 2.6v4.8l3.8-2.4z' fill='%231f3a5f'/%3E%3C/svg%3E") center/14px no-repeat; }
+.song { cursor:pointer; }
+.pick { cursor:pointer; }
 .del { border:none; background:none; padding:6px 8px; color:#a5a39c; flex:none; }
 .del svg { width:20px; height:20px; display:block; }
-.list li.gone { opacity:.35; }
-.sticky { position:sticky; bottom:calc(8px + env(safe-area-inset-bottom)); background:#fff; padding-top:8px; }
-.play { width:30px; height:30px; flex:none; border-radius:50%; border:1px solid var(--line); background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3.8 2.6v4.8l3.8-2.4z' fill='%231f3a5f'/%3E%3C/svg%3E") center/14px no-repeat; padding:0; }
-.song { cursor:pointer; }
-.ar { color:var(--accent); text-decoration:underline; text-decoration-color:#b9c3d1; text-underline-offset:4px; }
 .pager { display:flex; justify-content:space-between; align-items:center; margin-top:8px; }
 .pager span { font-size:14px; color:var(--muted); }
-.rhead { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
-.rhead b { font-size:17px; }
-.rhead small { color:var(--muted); font-size:13px; }
-.back { border:none; background:none; padding:2px 6px 2px 0; font-size:22px; line-height:1; color:var(--text); }
-.chip { font-size:13px; padding:5px 10px; border-radius:14px; margin-left:auto; }
-.chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+.sticky { position:sticky; bottom:calc(var(--nav) + 12px + env(safe-area-inset-bottom)); background:#fff; padding-top:8px; }
 .store { display:flex; justify-content:space-between; font-size:14px; padding:4px 0; }
 .store span:last-child { color:var(--muted); }
 .space { height:6px; background:#ecebe6; border-radius:3px; overflow:hidden; margin:2px 0 8px; }
 .space > i { display:block; height:100%; background:var(--accent); }
 .warn { color:var(--warn); }
-.ppl { display:flex; gap:6px; overflow-x:auto; margin:0 0 12px; padding:2px; scrollbar-width:none; }
-.ppl::-webkit-scrollbar { display:none; }
-.ppl button { flex:none; border-radius:18px; padding:7px 16px; font-size:15px; background:#fff; }
-.ppl button.on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
-#install { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); background:#fff; border:1px solid var(--line); border-radius:14px; box-shadow:0 6px 24px rgba(0,0,0,.14); padding:14px; display:flex; gap:12px; align-items:center; z-index:9; }
+
+/* 底部分頁 */
+nav { position:fixed; left:0; right:0; bottom:0; height:calc(var(--nav) + env(safe-area-inset-bottom)); padding-bottom:env(safe-area-inset-bottom); background:rgba(255,255,255,.96); border-top:1px solid var(--line); display:flex; z-index:8; backdrop-filter:blur(8px); }
+nav button { flex:1; border:none; background:none; border-radius:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-size:12px; color:#9a9892; padding:6px 0; }
+nav button svg { width:24px; height:24px; }
+nav button.on { color:var(--accent); font-weight:600; }
+nav .badge { position:relative; }
+nav .badge i { position:absolute; top:-4px; right:-10px; min-width:16px; height:16px; border-radius:8px; background:var(--accent); color:#fff; font-size:10px; font-style:normal; line-height:16px; text-align:center; padding:0 4px; }
+
+/* 浮層 */
+.sheet { position:fixed; left:12px; right:12px; bottom:calc(var(--nav) + 12px + env(safe-area-inset-bottom)); background:#fff; border:1px solid var(--line); border-radius:14px; box-shadow:0 8px 28px rgba(0,0,0,.18); z-index:9; }
+#player { padding:10px; }
+#player .pv { position:relative; width:100%; aspect-ratio:16/9; border-radius:8px; overflow:hidden; background:#1d2330; }
+#player .pv iframe, #player .pv > div { position:absolute; inset:0; width:100%; height:100%; border:0; }
+#player .pbar { display:flex; align-items:center; gap:8px; margin-top:8px; }
+.x { border:none; background:none; font-size:22px; color:var(--muted); padding:0 4px; }
+#player .open { font-size:14px; padding:6px 10px; }
+#install { padding:14px; display:flex; gap:12px; align-items:center; }
 #install img { width:44px; height:44px; flex:none; }
 #install .t { font-weight:600; }
 #install .s { font-size:14px; color:var(--muted); }
-#install .x { border:none; background:none; font-size:22px; color:var(--muted); padding:0 4px; align-self:flex-start; }
+#install .x { align-self:flex-start; }
+#toast { position:fixed; left:50%; bottom:calc(var(--nav) + 20px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#1d2330; color:#fff; padding:9px 16px; border-radius:20px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; white-space:nowrap; z-index:11; }
+#toast.show { opacity:.92; }
 </style>
 </head>
 <body>
@@ -90,38 +122,64 @@ button:disabled { opacity:.5; }
 
 <div id="app" class="hide">
   <div class="ppl hide" id="ppl"></div>
-  <div class="card">
-    <form class="row" id="f">
-      <input type="text" id="q" placeholder="貼上網址，或輸入歌名搜尋" autocomplete="off" enterkeyhint="search">
-      <button class="primary" id="go">搜尋</button>
-    </form>
-    <div id="results" class="hide">
-      <div class="rhead hide" id="rhead"><button class="back" id="rback" aria-label="返回">‹</button><b id="rname"></b><small id="rsum"></small><button class="chip" id="rmiss">只看還沒有</button></div>
-      <ul class="list" id="rlist"></ul>
-      <div class="actions sticky"><button id="rclose">取消</button><button class="primary" id="radd">加入</button></div>
+
+  <!-- 找歌 -->
+  <section id="tab-find">
+    <div class="card">
+      <form class="row" id="f">
+        <div class="sbox grow">
+          <input type="search" id="q" placeholder="歌名、歌手，或貼上網址" autocomplete="off" enterkeyhint="search">
+          <button type="button" class="clr hide" id="qclr" aria-label="清除">×</button>
+          <div id="sugg" class="hide"></div>
+        </div>
+        <button class="primary" id="go">搜尋</button>
+      </form>
     </div>
-  </div>
 
-  <div class="card" id="qcard">
-    <div class="title">下載清單 <small id="qsum"></small></div>
-    <ul class="list" id="qlist"></ul>
-    <div class="actions hide" id="qact"><button id="retry">重新下載失敗的</button></div>
-  </div>
+    <div class="card" id="recent">
+      <div class="title">最近搜尋 <button class="x" id="rclear" style="font-size:13px">清除</button></div>
+      <div class="chips" id="rchips"></div>
+    </div>
 
-  <div class="card">
-    <div class="title">歌庫 <small id="ssum"></small></div>
-    <div class="row" style="margin-bottom:6px"><input type="text" id="sfilter" placeholder="找歌" autocomplete="off"><button id="manage">多選</button></div>
-    <ul class="list" id="slist"></ul>
-    <div class="pager hide" id="pager"><button id="prev">‹ 上一頁</button><span id="pinfo"></span><button id="next">下一頁 ›</button></div>
-    <div class="actions sticky hide" id="sact"><button id="sall">全選</button><button class="primary" id="sdel" disabled>刪除</button></div>
-  </div>
-  <div class="card hide" id="stcard">
-    <div class="title">儲存空間</div>
-    <div id="stbody"></div>
-  </div>
+    <div class="card hide" id="results">
+      <div class="rhead"><button class="back" id="rback" aria-label="返回">‹</button><b id="rname"></b><small id="rsum"></small><button class="chip hide" id="rmiss">只看還沒有</button></div>
+      <ul class="list" id="rlist"></ul>
+    </div>
+
+    <div class="card hide" id="qcard">
+      <div class="title">下載中 <small id="qsum"></small></div>
+      <ul class="list" id="qlist"></ul>
+      <div class="actions hide" id="qact"><button id="retry">重新下載失敗的</button></div>
+    </div>
+  </section>
+
+  <!-- 歌庫 -->
+  <section id="tab-lib" class="hide">
+    <div class="card">
+      <div class="title">歌庫 <small id="ssum"></small></div>
+      <div class="row" style="margin-bottom:6px"><input type="search" id="sfilter" placeholder="在歌庫裡找" autocomplete="off"><button id="manage">多選</button></div>
+      <ul class="list" id="slist"></ul>
+      <div class="pager hide" id="pager"><button id="prev">‹ 上一頁</button><span id="pinfo"></span><button id="next">下一頁 ›</button></div>
+      <div class="actions sticky hide" id="sact"><button id="sall">全選</button><button class="primary" id="sdel" disabled>刪除</button></div>
+    </div>
+    <div class="card hide" id="stcard">
+      <div class="title">儲存空間</div>
+      <div id="stbody"></div>
+    </div>
+  </section>
+</div>
+
+<nav id="nav" class="hide">
+  <button data-tab="find" class="on"><span class="badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><i id="dlbadge" class="hide"></i></span>找歌</button>
+  <button data-tab="lib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>歌庫</button>
+</nav>
+
+<div id="player" class="sheet hide">
+  <div class="pv"><div id="yt"></div></div>
+  <div class="pbar"><div class="grow"><div class="name" id="pname"></div><div class="sub" id="pmsg"></div></div><button class="open hide" id="popen">到 YouTube 聽</button><button class="x" id="pclose" aria-label="關閉">×</button></div>
 </div>
 <div id="toast"></div>
-<div id="install" class="hide">
+<div id="install" class="sheet hide">
   <img src="apple-touch-icon.png" alt="">
   <div class="grow"><div class="t">加到主畫面</div><div class="s" id="ihow"></div></div>
   <button class="primary hide" id="ibtn">加入</button>
@@ -134,7 +192,7 @@ const API = "https://api.github.com/repos/" + REPO + "/contents/devices/";
 const URL_RE = /https?:\/\/[\w\-.~:/?#\[\]@!$&*+,;=%]+?(?=https?:\/\/|[^\w\-.~:/?#\[\]@!$&*+,;=%]|$)/g;
 const $ = id => document.getElementById(id);
 
-// 綁定：網址 #d=裝置&t=金鑰 → 存在手機上，再把網址清乾淨
+// 綁定：網址 #d=裝置&t=金鑰 → 存在手機上（網址保留，加到主畫面才帶得到）
 (function () {
   const p = new URLSearchParams(location.hash.slice(1));
   if (p.get("d") && p.get("t")) {
@@ -173,9 +231,27 @@ async function sendCmd(obj) {
   if (!r.ok) throw new Error(r.status);
 }
 
-// ── 狀態（下載清單、歌庫） ──
+// ── 分頁 ──
+function showTab(t) {
+  localStorage.setItem("tab", t);
+  $("tab-find").classList.toggle("hide", t !== "find");
+  $("tab-lib").classList.toggle("hide", t !== "lib");
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  scrollTo(0, 0);
+}
+$("nav").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
+
+// ── 狀態 ──
 let state = null, manage = false;
 function ago(sec) { const m = Math.round((Date.now() / 1000 - sec) / 60); return m < 1 ? "剛剛" : m < 60 ? m + " 分鐘前" : m < 1440 ? Math.round(m / 60) + " 小時前" : Math.round(m / 1440) + " 天前"; }
+function online() { return !!state && Date.now() / 1000 - state.seen < 400; }
+function renderOnline() {
+  const o = $("online");
+  if (!state) { o.textContent = "等待電腦回應…"; o.className = ""; return; }
+  o.className = online() ? "on" : "";
+  o.textContent = online() ? "電腦開著" : "電腦最後上線 " + ago(state.seen);
+}
+
 // ── 誰的歌 ──
 let who = localStorage.getItem("who") || "";
 function person() {
@@ -192,34 +268,172 @@ function renderPeople() {
 $("ppl").addEventListener("click", e => {
   const b = e.target.closest("[data-who]"); if (!b) return;
   who = b.dataset.who; localStorage.setItem("who", who);
-  page = 0; manage = false; searchId = null; $("results").classList.add("hide"); $("sfilter").value = "";
-  renderPeople(); renderQueue(); renderSongs(); renderStore();
+  page = 0; manage = false; $("sfilter").value = "";
+  closeResults();
+  renderAll();
 });
-function online() { return !!state && Date.now() / 1000 - state.seen < 400; }
-function renderOnline() {
-  const o = $("online");
-  if (!state) { o.textContent = "等待電腦回應…"; o.className = ""; return; }
-  const fresh = Date.now() / 1000 - state.seen < 400;
-  o.className = fresh ? "on" : "";
-  o.textContent = fresh ? "電腦開著" : "電腦最後上線 " + ago(state.seen);
-}
+function renderAll() { renderPeople(); renderQueue(); if (!manage) renderSongs(); renderStore(); }
+
+// ── 下載中 ──
 function renderQueue() {
   const me = curWho();
   const q = (state?.queue || []).filter(x => !x.who || !me || x.who === me).slice().reverse();
+  const active = q.filter(x => x.state === "running" || x.state === "queued").length;
+  $("dlbadge").textContent = active; $("dlbadge").classList.toggle("hide", !active);
   $("qcard").classList.toggle("hide", !q.length);
   const cnt = s => q.filter(x => x.state === s).length;
-  const parts = [["running", "下載中"], ["queued", "排隊"], ["done", "完成"], ["failed", "失敗"]].filter(([s]) => cnt(s)).map(([s, l]) => l + " " + cnt(s));
-  $("qsum").textContent = parts.join("・");
+  $("qsum").textContent = [["running", "下載中"], ["queued", "排隊"], ["done", "完成"], ["failed", "失敗"]].filter(([s]) => cnt(s)).map(([s, l]) => l + " " + cnt(s)).join("・");
   $("qact").classList.toggle("hide", !q.some(x => x.state === "failed" || x.state === "stopped"));
-  $("qlist").innerHTML = q.map(x => `<li><div class="grow"><div class="name">${esc(x.title)}</div>
+  $("qlist").innerHTML = q.slice(0, 20).map(x => `<li><div class="grow"><div class="name">${esc(x.title)}</div>
     ${x.state === "running" ? `<div class="bar"><i style="width:${x.progress | 0}%"></i></div>` : ""}</div>
     <span class="st ${x.state === "done" ? "done" : x.state === "failed" ? "failed" : ""}">${esc(x.status)}</span></li>`).join("");
 }
+$("retry").onclick = async () => { try { await sendCmd({ type: "retry" }); toast("已送出"); } catch (e) { toast("送不出去"); } };
+
+// ── 找歌 ──
+let searchId = null, hits = [], viewArtist = "", viewQuery = "", missOnly = false;
+const added = new Set();   // 這次加過的網址
+function recent() { try { return JSON.parse(localStorage.getItem("recent") || "[]"); } catch (e) { return []; } }
+function remember(q) { localStorage.setItem("recent", JSON.stringify([q, ...recent().filter(x => x !== q)].slice(0, 10))); renderRecent(); }
+function renderRecent() {
+  const r = recent();
+  $("rchips").innerHTML = r.map(x => `<button data-q="${esc(x)}">${esc(x)}</button>`).join("");
+  $("recent").classList.toggle("hide", !r.length || !$("results").classList.contains("hide"));
+}
+$("rchips").addEventListener("click", e => { const b = e.target.closest("[data-q]"); if (b) { $("q").value = b.dataset.q; submitSearch(); } });
+$("rclear").onclick = () => { localStorage.removeItem("recent"); renderRecent(); };
+
+$("f").onsubmit = e => { e.preventDefault(); submitSearch(); };
+async function submitSearch() {
+  hideSugg();
+  const text = $("q").value.trim();
+  if (!text) return;
+  const urls = text.match(URL_RE);
+  $("q").blur();
+  try {
+    if (urls) {
+      await sendCmd({ type: "add", urls });
+      $("q").value = ""; $("qclr").classList.add("hide");
+      toast(online() ? "電腦開始下載 " + urls.length + " 首" : "電腦開機後會下載 " + urls.length + " 首");
+      setTimeout(pollState, 4000);
+    } else {
+      remember(text);
+      await startSearch(text, "");
+    }
+  } catch (err) { toast("送不出去，請檢查網路"); }
+}
+$("q").addEventListener("paste", () => setTimeout(() => { if ($("q").value.match(URL_RE)) submitSearch(); }, 0));
+$("q").addEventListener("input", () => { $("qclr").classList.toggle("hide", !$("q").value); suggest(); });
+$("qclr").onclick = () => { $("q").value = ""; $("qclr").classList.add("hide"); hideSugg(); $("q").focus(); };
+
+// 打字時的建議（YouTube 的搜尋建議）
+let suggT = null, suggN = 0;
+function hideSugg() { clearTimeout(suggT); suggN++; $("sugg").classList.add("hide"); }
+function suggest() {
+  clearTimeout(suggT);
+  const v = $("q").value.trim();
+  if (!v || URL_RE.test(v)) { URL_RE.lastIndex = 0; hideSugg(); return; }
+  URL_RE.lastIndex = 0;
+  suggT = setTimeout(() => {
+    const n = ++suggN, cb = "sg" + n;
+    window[cb] = d => {
+      delete window[cb]; sc.remove();
+      if (n !== suggN || document.activeElement !== $("q")) return;
+      const list = (d[1] || []).map(x => x[0]).slice(0, 6);
+      $("sugg").innerHTML = list.map(x => `<div data-s="${esc(x)}">${esc(x)}</div>`).join("");
+      $("sugg").classList.toggle("hide", !list.length);
+    };
+    const sc = document.createElement("script");
+    sc.src = "https://suggestqueries-clients6.youtube.com/complete/search?client=youtube&ds=yt&hl=zh-TW&q=" + encodeURIComponent(v) + "&callback=" + cb;
+    sc.onerror = () => sc.remove();
+    document.head.appendChild(sc);
+  }, 250);
+}
+$("sugg").addEventListener("pointerdown", e => { const d = e.target.closest("[data-s]"); if (d) { e.preventDefault(); $("q").value = d.dataset.s; submitSearch(); } });
+$("q").addEventListener("blur", () => setTimeout(hideSugg, 150));
+
+async function startSearch(q, artist) {
+  viewArtist = artist; viewQuery = q; missOnly = false; hits = [];
+  showTab("find");
+  $("rname").textContent = artist || q; $("rsum").textContent = "";
+  $("rmiss").classList.add("hide"); $("rmiss").classList.remove("on");
+  $("results").classList.remove("hide"); renderRecent();
+  if (!online()) { searchId = null; $("rlist").innerHTML = `<li class="hint">電腦沒開，開了才能搜尋</li>`; return; }
+  searchId = Date.now().toString(36);
+  $("rlist").innerHTML = `<li class="hint">${artist ? "找 " + esc(artist) + " 的歌…" : "搜尋中…"}</li>`;
+  await sendCmd(artist ? { type: "search", q, artist, id: searchId } : { type: "search", q, id: searchId });
+  pollSearch(searchId, Date.now());
+}
+function closeResults() { searchId = null; hits = []; $("results").classList.add("hide"); renderRecent(); }
+$("rback").onclick = closeResults;
+function openArtist(a) { startSearch(a, a).catch(() => toast("送不出去，請檢查網路")); }
+
+async function pollSearch(id, t0) {
+  if (id !== searchId) return;
+  let r;
+  try { r = await getJSON("search/" + id + ".json"); } catch (e) { }
+  if (id !== searchId) return;
+  if (r) {
+    hits = r.hits || [];
+    if (r.error && !hits.length) $("rlist").innerHTML = `<li class="hint">${esc(r.error)}</li>`;
+    else if (!hits.length) $("rlist").innerHTML = `<li class="hint">找不到</li>`;
+    else renderHits();
+    if (r.done) return;
+  } else if (r === null && Date.now() - t0 > 45000) {
+    $("rlist").innerHTML = `<li class="hint">電腦沒有回應</li>`;
+    return;
+  }
+  setTimeout(() => pollSearch(id, t0), 1500);
+}
+function have(h) {
+  if (h.downloaded) return true;
+  const names = new Set((person().songs || []).map(s => s.name));
+  return h.artist ? names.has(h.artist + " - " + h.name) : false;
+}
+function renderHits() {
+  if (viewArtist && hits.length) {
+    const n = hits.filter(have).length;
+    $("rsum").textContent = `熱門 ${hits.length} 首・有 ${n} 首`;
+    $("rmiss").classList.toggle("hide", n === 0 || n === hits.length);
+  } else $("rsum").textContent = hits.length ? hits.length + " 首" : "";
+  const rows = hits.map((h, i) => [h, i]).filter(([h]) => !(missOnly && have(h)));
+  $("rlist").innerHTML = rows.length ? rows.map(([h, i]) => {
+    const cover = `<span class="cover">${h.thumb ? `<img src="${esc(h.thumb)}" alt="" loading="lazy">` : ""}</span>`;
+    const meta = [h.duration, h.plays && "播放 " + h.plays].filter(Boolean).join("・");
+    const artist = !viewArtist && h.artist ? h.artist.split(/,\s*/).map(a => `<span class="ar" data-ar="${esc(a)}">${esc(a)}</span>`).join(", ") : "";
+    const sub = [artist, esc(h.album || "")].filter(Boolean).join("・");
+    const right = added.has(h.url) ? `<button class="add done" disabled aria-label="已加入">✓</button>`
+      : have(h) ? `<span class="have">已下載</span>`
+      : `<button class="add" data-add="${i}" aria-label="加入">+</button>`;
+    return `<li class="hit" data-i="${i}">${cover}<div class="grow"><div class="name">${esc(h.name)}</div>
+      ${sub ? `<div class="sub">${sub}</div>` : ""}${meta ? `<div class="meta">${esc(meta)}</div>` : ""}</div>${right}</li>`;
+  }).join("") : `<li class="hint">都有了</li>`;
+}
+$("rmiss").onclick = () => { missOnly = !missOnly; $("rmiss").classList.toggle("on", missOnly); renderHits(); };
+$("rlist").addEventListener("click", async e => {
+  const ar = e.target.closest("[data-ar]");
+  if (ar) { openArtist(ar.dataset.ar); return; }
+  const add = e.target.closest("[data-add]");
+  if (add) {
+    const h = hits[+add.dataset.add];
+    add.disabled = true;
+    try {
+      await sendCmd({ type: "add", urls: [h.url] });
+      added.add(h.url); renderHits();
+      toast(online() ? "開始下載「" + h.name + "」" : "電腦開機後會下載");
+      setTimeout(pollState, 4000);
+    } catch (err) { add.disabled = false; toast("送不出去，請檢查網路"); }
+    return;
+  }
+  const li = e.target.closest("li.hit");
+  if (li) { const h = hits[+li.dataset.i]; listen(h.url, h.name); }
+});
+
+// ── 歌庫 ──
 const TRASH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>`;
-const deleting = {};
+const deleting = {};   // 已送出刪除、電腦還沒處理完的歌
 const PAGE = 50; let page = 0;
-// 「歌手 - 歌名」：歌手可以點
-function songHTML(name) {
+function songHTML(name) {   // 「歌手 - 歌名」：歌手可以點
   const i = name.indexOf(" - ");
   if (i <= 0) return esc(name);
   const ars = name.slice(0, i).split(/,\s*/).filter(Boolean);
@@ -227,24 +441,9 @@ function songHTML(name) {
 }
 function preview(name) {
   const s = (person().songs || []).find(x => x.name === name);
-  window.open(s?.url || "https://music.youtube.com/search?q=" + encodeURIComponent(name), "_blank");
+  if (s?.url) listen(s.url, name);
+  else window.open("https://music.youtube.com/search?q=" + encodeURIComponent(name), "_blank");
 }
-function gb(n) { return n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(1) + " GB" : Math.round(n / 1024 ** 2) + " MB"; }
-function renderStore() {
-  const lib = person().lib, ears = state?.ears || [];
-  $("stcard").classList.toggle("hide", !lib);
-  if (!lib) return;
-  let h = `<div class="store"><span>電腦</span><span>${lib.count} 首・${gb(lib.bytes)}${lib.free != null ? "・剩 " + gb(lib.free) : ""}</span></div>`;
-  if (!ears.length) h += `<div class="store"><span>耳機</span><span>沒插在電腦上</span></div>`;
-  for (const e of ears) {
-    const used = e.total - e.free;
-    h += `<div class="store"><span>${esc(e.name)}</span><span>${e.count} 首・剩 ${gb(e.free)}／${gb(e.total)}</span></div>
-      <div class="space"><i style="width:${e.total ? Math.round(used / e.total * 100) : 0}%"></i></div>`;
-    const miss = e.missing_by && curWho() in e.missing_by ? e.missing_by[curWho()] : e.missing;
-    if (miss) h += `<div class="store warn"><span>耳機少 ${miss} 首</span><span></span></div>`;
-  }
-  $("stbody").innerHTML = h;
-}   // 已送出刪除、電腦還沒處理完的歌
 function renderSongs() {
   const now = Date.now();
   for (const n in deleting) if (now - deleting[n] > 90000) delete deleting[n];
@@ -280,125 +479,8 @@ async function deleteSongs(names) {
     return true;
   } catch (e) { toast("送不出去，請檢查網路"); return false; }
 }
-async function pollState() {
-  try {
-    const s = await getJSON("state.json");
-    if (s !== undefined) { state = s; renderPeople(); renderQueue(); renderSongs(); renderStore(); }
-  } catch (e) { if (e.message === "auth") { $("online").textContent = "金鑰失效，請重新掃 QR code"; return; } }
-  renderOnline();
-}
-
-// ── 搜尋／貼網址 ──
-let searchId = null, hits = [];
-$("f").onsubmit = async e => {
-  e.preventDefault();
-  const text = $("q").value.trim();
-  if (!text) return;
-  const urls = text.match(URL_RE);
-  $("go").disabled = true;
-  try {
-    if (urls) {
-      await sendCmd({ type: "add", urls });
-      $("q").value = "";
-      toast(online() ? "電腦開始下載 " + urls.length + " 首" : "電腦開機後會下載 " + urls.length + " 首");
-      setTimeout(pollState, 4000);
-    } else {
-      await startSearch(text, "");
-    }
-  } catch (err) { toast("送不出去，請檢查網路"); }
-  $("go").disabled = false;
-};
-// 貼上網址就直接送
-$("q").addEventListener("paste", () => setTimeout(() => { if ($("q").value.match(URL_RE)) $("f").requestSubmit(); }, 0));
-
-let viewArtist = "", missOnly = false;
-async function startSearch(q, artist) {
-  viewArtist = artist; missOnly = false;
-  $("rhead").classList.toggle("hide", !artist);
-  $("rname").textContent = artist; $("rsum").textContent = "";
-  $("rmiss").classList.add("hide"); $("rmiss").classList.remove("on");
-  $("results").classList.remove("hide");
-  $("radd").disabled = true; $("radd").textContent = "加入";
-  hits = [];
-  if (!online()) { searchId = null; $("rlist").innerHTML = `<li class="hint">電腦沒開，開了才能搜尋</li>`; return; }
-  searchId = Date.now().toString(36);
-  $("rlist").innerHTML = `<li class="hint">${artist ? "找 " + esc(artist) + " 的歌…" : "搜尋中…"}</li>`;
-  await sendCmd(artist ? { type: "search", q, artist, id: searchId } : { type: "search", q, id: searchId });
-  pollSearch(searchId, Date.now());
-}
-function renderHits(first) {
-  const checked = first ? new Set() : new Set([...document.querySelectorAll("#rlist input:checked")].map(c => +c.dataset.i));
-  if (viewArtist && hits.length) {
-    const have = hits.filter(h => h.downloaded).length;
-    $("rsum").textContent = `熱門 ${hits.length} 首・有 ${have} 首`;
-    $("rmiss").classList.toggle("hide", have === 0 || have === hits.length);
-  }
-  const rows = hits.map((h, i) => [h, i]).filter(([h]) => !(missOnly && h.downloaded));
-  $("rlist").innerHTML = rows.length ? rows.map(([h, i]) => {
-    const on = checked.has(i);
-    const cover = h.thumb ? `<button class="cover" data-play="${i}" aria-label="試聽"><img src="${esc(h.thumb)}" alt="" loading="lazy"></button>` : "";
-    const meta = [h.duration, h.plays && "播放 " + h.plays].filter(Boolean).join("・");
-    const sub = viewArtist ? [h.album] : [h.artist, h.album];
-    return `<li class="pick${on ? " on" : ""}"><input type="checkbox" data-i="${i}" ${on ? "checked" : ""}>${cover}<div class="grow">
-      <div class="name">${esc(h.name)}</div><div class="sub">${esc(sub.filter(Boolean).join("・"))}</div>
-      ${meta ? `<div class="meta">${esc(meta)}</div>` : ""}</div>
-      ${h.downloaded ? `<span class="tag">已下載</span>` : ""}</li>`;
-  }).join("") : `<li class="hint">都有了</li>`;
-  updateAdd();
-}
-$("rmiss").onclick = () => { missOnly = !missOnly; $("rmiss").classList.toggle("on", missOnly); renderHits(false); };
-$("rback").onclick = () => { searchId = null; $("results").classList.add("hide"); };
-function openArtist(a) {
-  startSearch(a, a).catch(() => toast("送不出去，請檢查網路"));
-  $("results").closest(".card").scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
-async function pollSearch(id, t0) {
-  if (id !== searchId) return;
-  let r;
-  try { r = await getJSON("search/" + id + ".json"); } catch (e) { }
-  if (r) {
-    const first = !hits.length;
-    hits = r.hits || [];
-    if (r.error && !hits.length) $("rlist").innerHTML = `<li class="hint">${esc(r.error)}</li>`;
-    else if (!hits.length) $("rlist").innerHTML = `<li class="hint">找不到</li>`;
-    else renderHits(first);
-    if (r.done) return;
-  } else if (r === null && Date.now() - t0 > 45000) {
-    $("rlist").innerHTML = `<li class="hint">電腦沒有回應，可能沒開機</li>`;
-    return;
-  }
-  setTimeout(() => pollSearch(id, t0), 2000);
-}
-function updateAdd() {
-  document.querySelectorAll("#rlist li.pick").forEach(li => li.classList.toggle("on", li.querySelector("input").checked));
-  const n = document.querySelectorAll("#rlist input:checked").length;
-  $("radd").disabled = !n;
-  $("radd").textContent = n ? `加入（${n}）` : "加入";
-}
-$("rlist").addEventListener("change", updateAdd);
-$("rlist").addEventListener("click", e => {
-  const play = e.target.closest("[data-play]");
-  if (play) { window.open(hits[+play.dataset.play].url, "_blank"); return; }
-  const li = e.target.closest("li"); if (!li || e.target.tagName === "INPUT") return;
-  const c = li.querySelector("input"); if (c) { c.checked = !c.checked; updateAdd(); }
-});
-$("rclose").onclick = () => $("rback").onclick();
-$("radd").onclick = async () => {
-  const urls = [...document.querySelectorAll("#rlist input:checked")].map(c => hits[+c.dataset.i].url);
-  if (!urls.length) return;
-  $("radd").disabled = true;
-  try {
-    await sendCmd({ type: "add", urls });
-    toast(online() ? "電腦開始下載 " + urls.length + " 首" : "電腦開機後會下載 " + urls.length + " 首");
-    searchId = null; $("results").classList.add("hide"); $("q").value = "";
-    setTimeout(pollState, 4000);
-  } catch (e) { toast("送不出去，請檢查網路"); $("radd").disabled = false; }
-};
-
-// ── 歌庫管理 ──
 $("sfilter").oninput = () => { page = 0; renderSongs(); };
-function goPage(d) { page += d; renderSongs(); $("slist").closest(".card").scrollIntoView({ block: "start" }); }
+function goPage(d) { page += d; renderSongs(); scrollTo(0, 0); }
 $("prev").onclick = () => goPage(-1);
 $("next").onclick = () => goPage(1);
 $("manage").onclick = () => { manage = !manage; renderSongs(); };
@@ -421,7 +503,78 @@ $("sdel").onclick = async () => {
   const names = [...document.querySelectorAll("#slist input:checked")].map(c => c.dataset.n);
   if (names.length && await deleteSongs(names)) { manage = false; renderSongs(); }
 };
-$("retry").onclick = async () => { try { await sendCmd({ type: "retry" }); toast("已送出"); } catch (e) { toast("送不出去"); } };
+
+function gb(n) { return n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(1) + " GB" : Math.round(n / 1024 ** 2) + " MB"; }
+function renderStore() {
+  const lib = person().lib, ears = state?.ears || [];
+  $("stcard").classList.toggle("hide", !lib);
+  if (!lib) return;
+  let h = `<div class="store"><span>電腦</span><span>${lib.count} 首・${gb(lib.bytes)}${lib.free != null ? "・剩 " + gb(lib.free) : ""}</span></div>`;
+  if (!ears.length) h += `<div class="store"><span>耳機</span><span>沒插在電腦上</span></div>`;
+  for (const e of ears) {
+    const used = e.total - e.free;
+    h += `<div class="store"><span>${esc(e.name)}</span><span>${e.count} 首・剩 ${gb(e.free)}／${gb(e.total)}</span></div>
+      <div class="space"><i style="width:${e.total ? Math.round(used / e.total * 100) : 0}%"></i></div>`;
+    const miss = e.missing_by && curWho() in e.missing_by ? e.missing_by[curWho()] : e.missing;
+    if (miss) h += `<div class="store warn"><span>耳機少 ${miss} 首</span><span></span></div>`;
+  }
+  $("stbody").innerHTML = h;
+}
+
+async function pollState() {
+  try {
+    const s = await getJSON("state.json");
+    if (s !== undefined) { state = s; renderAll(); }
+  } catch (e) { if (e.message === "auth") { $("online").textContent = "金鑰失效，請重新掃 QR code"; return; } }
+  renderOnline();
+}
+
+// ── 網頁內試聽：從中間播 30 秒 ──
+const PREVIEW_SEC = 30;
+let yt = null, ytReady = null, pUrl = "", pTimer = null, pSeeked = false;
+function vidOf(url) {
+  try { const u = new URL(url); return u.hostname === "youtu.be" ? u.pathname.slice(1, 12) : u.searchParams.get("v"); } catch (e) { return null; }
+}
+function loadYT() {
+  if (ytReady) return ytReady;
+  ytReady = new Promise(res => {
+    window.onYouTubeIframeAPIReady = () => {
+      yt = new YT.Player("yt", {
+        width: "100%", height: "100%", host: "https://www.youtube-nocookie.com",
+        playerVars: { playsinline: 1, autoplay: 1, controls: 1, rel: 0 },
+        events: { onReady: () => res(), onStateChange: onYTState, onError: onYTError }
+      });
+    };
+    const sc = document.createElement("script"); sc.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(sc);
+  });
+  return ytReady;
+}
+function onYTState(e) {
+  if (e.data !== YT.PlayerState.PLAYING) return;
+  $("pmsg").textContent = "";
+  if (!pSeeked) {
+    pSeeked = true;
+    const d = yt.getDuration();
+    if (d > 90) yt.seekTo(Math.floor(d * 0.3), true);
+  }
+  clearTimeout(pTimer);
+  pTimer = setTimeout(() => { yt.pauseVideo(); $("pmsg").textContent = "試聽結束"; }, PREVIEW_SEC * 1000);
+}
+function onYTError() {
+  clearTimeout(pTimer);
+  $("pmsg").textContent = "這首不能在這裡播";
+  $("popen").classList.remove("hide");
+}
+async function listen(url, title) {
+  const id = vidOf(url);
+  if (!id) { window.open(url, "_blank"); return; }
+  pUrl = url; pSeeked = false; clearTimeout(pTimer);
+  $("pname").textContent = title; $("pmsg").textContent = "載入中…"; $("popen").classList.add("hide");
+  $("player").classList.remove("hide"); $("install").classList.add("hide");
+  try { await loadYT(); yt.loadVideoById(id); } catch (e) { onYTError(); }
+}
+$("popen").onclick = () => window.open(pUrl, "_blank");
+$("pclose").onclick = () => { clearTimeout(pTimer); try { yt && yt.stopVideo(); } catch (e) { } $("player").classList.add("hide"); };
 
 // ── 提醒加到主畫面 ──
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
@@ -429,7 +582,7 @@ let installEvt = null;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; showInstall(); });
 addEventListener("appinstalled", () => $("install").classList.add("hide"));
 function showInstall() {
-  if (standalone || !DEV) return;
+  if (standalone || !DEV || !$("player").classList.contains("hide")) return;
   if (Date.now() - (+localStorage.getItem("installLater") || 0) < 3 * 864e5) return;
   const ua = navigator.userAgent;
   const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -455,7 +608,9 @@ $("iclose").onclick = () => { localStorage.setItem("installLater", Date.now()); 
 // ── 開始 ──
 if (!DEV || !TOK) $("pair").classList.remove("hide");
 else {
-  $("app").classList.remove("hide");
+  $("app").classList.remove("hide"); $("nav").classList.remove("hide");
+  showTab(localStorage.getItem("tab") || "find");
+  renderRecent();
   pollState();
   setInterval(() => { if (!document.hidden) pollState(); }, 4000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) pollState(); });
