@@ -42,7 +42,7 @@ button:disabled { opacity:.5; }
 .st.done { color:var(--ok); } .st.failed { color:var(--fail); }
 .hint { color:var(--muted); font-size:14px; padding:8px 2px; }
 .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:8px; }
-#toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#1d2330; color:#fff; padding:9px 16px; border-radius:20px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; }
+#toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#1d2330; color:#fff; padding:9px 16px; border-radius:20px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; white-space:nowrap; }
 #toast.show { opacity:.92; }
 .hide { display:none !important; }
 #pair { text-align:center; padding:40px 16px; color:var(--muted); }
@@ -72,6 +72,10 @@ button:disabled { opacity:.5; }
 .space { height:6px; background:#ecebe6; border-radius:3px; overflow:hidden; margin:2px 0 8px; }
 .space > i { display:block; height:100%; background:var(--accent); }
 .warn { color:var(--warn); }
+.ppl { display:flex; gap:6px; overflow-x:auto; margin:0 0 12px; padding:2px; scrollbar-width:none; }
+.ppl::-webkit-scrollbar { display:none; }
+.ppl button { flex:none; border-radius:18px; padding:7px 16px; font-size:15px; background:#fff; }
+.ppl button.on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
 #install { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); background:#fff; border:1px solid var(--line); border-radius:14px; box-shadow:0 6px 24px rgba(0,0,0,.14); padding:14px; display:flex; gap:12px; align-items:center; z-index:9; }
 #install img { width:44px; height:44px; flex:none; }
 #install .t { font-weight:600; }
@@ -85,6 +89,7 @@ button:disabled { opacity:.5; }
 <div id="pair" class="card hide">請用電腦上的小幫手：手機遙控 → 掃 QR code</div>
 
 <div id="app" class="hide">
+  <div class="ppl hide" id="ppl"></div>
   <div class="card">
     <form class="row" id="f">
       <input type="text" id="q" placeholder="貼上網址，或輸入歌名搜尋" autocomplete="off" enterkeyhint="search">
@@ -159,6 +164,7 @@ async function getJSON(path) {   // 沒變回傳 undefined、不存在回傳 nul
   return JSON.parse(await r.text());
 }
 async function sendCmd(obj) {
+  if (["add", "search", "delete"].includes(obj.type) && curWho()) obj = Object.assign({ who: curWho() }, obj);
   const name = Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".json";
   const r = await fetch(API + DEV + "/cmd/" + name, {
     method: "PUT", headers: Object.assign({ "Content-Type": "application/json" }, H()),
@@ -170,6 +176,25 @@ async function sendCmd(obj) {
 // ── 狀態（下載清單、歌庫） ──
 let state = null, manage = false;
 function ago(sec) { const m = Math.round((Date.now() / 1000 - sec) / 60); return m < 1 ? "剛剛" : m < 60 ? m + " 分鐘前" : m < 1440 ? Math.round(m / 60) + " 小時前" : Math.round(m / 1440) + " 天前"; }
+// ── 誰的歌 ──
+let who = localStorage.getItem("who") || "";
+function person() {
+  const ps = state?.people || [];
+  return ps.find(p => p.name === who) || ps.find(p => p.name === state?.current) || { name: "", songs: state?.songs || [], lib: state?.lib };
+}
+function curWho() { return person().name || ""; }
+function renderPeople() {
+  const ps = state?.people || [];
+  $("ppl").classList.toggle("hide", ps.length < 2);
+  const me = curWho();
+  $("ppl").innerHTML = ps.map(p => `<button data-who="${esc(p.name)}" class="${p.name === me ? "on" : ""}">${esc(p.name)}</button>`).join("");
+}
+$("ppl").addEventListener("click", e => {
+  const b = e.target.closest("[data-who]"); if (!b) return;
+  who = b.dataset.who; localStorage.setItem("who", who);
+  page = 0; manage = false; searchId = null; $("results").classList.add("hide"); $("sfilter").value = "";
+  renderPeople(); renderQueue(); renderSongs(); renderStore();
+});
 function online() { return !!state && Date.now() / 1000 - state.seen < 400; }
 function renderOnline() {
   const o = $("online");
@@ -179,7 +204,8 @@ function renderOnline() {
   o.textContent = fresh ? "電腦開著" : "電腦最後上線 " + ago(state.seen);
 }
 function renderQueue() {
-  const q = (state?.queue || []).slice().reverse();
+  const me = curWho();
+  const q = (state?.queue || []).filter(x => !x.who || !me || x.who === me).slice().reverse();
   $("qcard").classList.toggle("hide", !q.length);
   const cnt = s => q.filter(x => x.state === s).length;
   const parts = [["running", "下載中"], ["queued", "排隊"], ["done", "完成"], ["failed", "失敗"]].filter(([s]) => cnt(s)).map(([s, l]) => l + " " + cnt(s));
@@ -200,12 +226,12 @@ function songHTML(name) {
   return ars.map(a => `<span class="ar" data-ar="${esc(a)}">${esc(a)}</span>`).join(", ") + " - " + esc(name.slice(i + 3));
 }
 function preview(name) {
-  const s = (state?.songs || []).find(x => x.name === name);
+  const s = (person().songs || []).find(x => x.name === name);
   window.open(s?.url || "https://music.youtube.com/search?q=" + encodeURIComponent(name), "_blank");
 }
 function gb(n) { return n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(1) + " GB" : Math.round(n / 1024 ** 2) + " MB"; }
 function renderStore() {
-  const lib = state?.lib, ears = state?.ears || [];
+  const lib = person().lib, ears = state?.ears || [];
   $("stcard").classList.toggle("hide", !lib);
   if (!lib) return;
   let h = `<div class="store"><span>電腦</span><span>${lib.count} 首・${gb(lib.bytes)}${lib.free != null ? "・剩 " + gb(lib.free) : ""}</span></div>`;
@@ -214,14 +240,15 @@ function renderStore() {
     const used = e.total - e.free;
     h += `<div class="store"><span>${esc(e.name)}</span><span>${e.count} 首・剩 ${gb(e.free)}／${gb(e.total)}</span></div>
       <div class="space"><i style="width:${e.total ? Math.round(used / e.total * 100) : 0}%"></i></div>`;
-    if (e.missing) h += `<div class="store warn"><span>耳機少 ${e.missing} 首</span><span></span></div>`;
+    const miss = e.missing_by && curWho() in e.missing_by ? e.missing_by[curWho()] : e.missing;
+    if (miss) h += `<div class="store warn"><span>耳機少 ${miss} 首</span><span></span></div>`;
   }
   $("stbody").innerHTML = h;
 }   // 已送出刪除、電腦還沒處理完的歌
 function renderSongs() {
   const now = Date.now();
   for (const n in deleting) if (now - deleting[n] > 90000) delete deleting[n];
-  const songs = (state?.songs || []).filter(s => !deleting[s.name]), f = $("sfilter").value.trim().toLowerCase();
+  const songs = (person().songs || []).filter(s => !deleting[s.name]), f = $("sfilter").value.trim().toLowerCase();
   const shown = f ? songs.filter(s => s.name.toLowerCase().includes(f)) : songs;
   const kept = new Set([...document.querySelectorAll("#slist input:checked")].map(c => c.dataset.n));
   const pages = Math.max(1, Math.ceil(shown.length / PAGE));
@@ -256,7 +283,7 @@ async function deleteSongs(names) {
 async function pollState() {
   try {
     const s = await getJSON("state.json");
-    if (s !== undefined) { state = s; renderQueue(); renderSongs(); renderStore(); }
+    if (s !== undefined) { state = s; renderPeople(); renderQueue(); renderSongs(); renderStore(); }
   } catch (e) { if (e.message === "auth") { $("online").textContent = "金鑰失效，請重新掃 QR code"; return; } }
   renderOnline();
 }
