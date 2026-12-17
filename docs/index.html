@@ -5,44 +5,44 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#f4f5f7">
+<meta name="theme-color" content="#f6f5f2">
 <meta name="apple-mobile-web-app-title" content="游泳耳機小幫手">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon.png">
 <title>游泳耳機小幫手</title>
 <style>
-:root { --accent:#e5484d; --text:#1f2328; --muted:#57606a; --line:#e3e5e8; --bg:#f4f5f7; --ok:#1a7f37; --warn:#bc4c00; --fail:#cf222e; }
+:root { --accent:#1f3a5f; --text:#1d2330; --muted:#6b6f78; --line:#e4e2dc; --bg:#f6f5f2; --ok:#3d6b5a; --warn:#9a6b1f; --fail:#a8433a; }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 -apple-system,"PingFang TC","Microsoft JhengHei",sans-serif; padding:12px 12px 120px; }
 header { display:flex; align-items:center; justify-content:space-between; margin:4px 2px 12px; }
-h1 { font-size:18px; margin:0; font-weight:600; }
+h1 { font-size:18px; margin:0; font-weight:600; letter-spacing:.06em; }
 #online { font-size:13px; color:var(--muted); }
 #online.on::before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--ok); margin-right:5px; }
 .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:12px; }
 .row { display:flex; gap:8px; }
-input[type=text] { flex:1; min-width:0; font-size:16px; padding:11px 12px; border:1px solid #d0d4d9; border-radius:8px; outline:none; }
+input[type=text] { flex:1; min-width:0; font-size:16px; padding:11px 12px; border:1px solid #d9d6ce; border-radius:8px; outline:none; }
 input[type=text]:focus { border-color:var(--accent); }
-button { font-size:15px; padding:10px 14px; border-radius:8px; border:1px solid #d0d4d9; background:#fff; color:var(--text); }
+button { font-size:15px; padding:10px 14px; border-radius:8px; border:1px solid #d9d6ce; background:#fff; color:var(--text); }
 button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
 button:disabled { opacity:.5; }
 .title { display:flex; justify-content:space-between; align-items:center; font-weight:600; margin-bottom:6px; }
 .title small { font-weight:400; color:var(--muted); font-size:13px; }
 .list { list-style:none; margin:0; padding:0; }
-.list li { display:flex; align-items:center; gap:10px; padding:10px 2px; border-top:1px solid #f0f1f3; }
+.list li { display:flex; align-items:center; gap:10px; padding:10px 2px; border-top:1px solid #f0efea; }
 .list li:first-child { border-top:none; }
 .list input[type=checkbox] { width:22px; height:22px; accent-color:var(--accent); flex:none; }
 .grow { flex:1; min-width:0; }
 .name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .sub { font-size:13px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.tag { font-size:12px; color:var(--warn); background:#fff8f1; border:1px solid #f0b37e; border-radius:6px; padding:1px 6px; flex:none; }
-.bar { height:6px; background:#eceef1; border-radius:3px; margin-top:5px; overflow:hidden; }
+.tag { font-size:12px; color:var(--warn); background:#fbf6ec; border:1px solid #e6d3ad; border-radius:6px; padding:1px 6px; flex:none; }
+.bar { height:6px; background:#ecebe6; border-radius:3px; margin-top:5px; overflow:hidden; }
 .bar > i { display:block; height:100%; background:var(--accent); }
 .st { font-size:13px; flex:none; color:var(--muted); }
 .st.done { color:var(--ok); } .st.failed { color:var(--fail); }
 .hint { color:var(--muted); font-size:14px; padding:8px 2px; }
 .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:8px; }
-#toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#1f2328; color:#fff; padding:9px 16px; border-radius:20px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; }
+#toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#1d2330; color:#fff; padding:9px 16px; border-radius:20px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; }
 #toast.show { opacity:.92; }
 .hide { display:none !important; }
 #pair { text-align:center; padding:40px 16px; color:var(--muted); }
